@@ -13,12 +13,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const MOVES = ['e4', 'd4', 'Nf3', 'c4', 'g3'] as const;
-const RARE = ['b3', 'f4'] as const;
+const ITEMS = ['Apples', 'Pears', 'Plums', 'Figs', 'Kiwis'] as const;
+const RARE = ['Limes', 'Dates'] as const;
 
-/** Likely replies ranked by score: shuffling re-ranks them, and the rare ones come and go. */
-function RankedMoves(): JSX.Element {
-  const [order, setOrder] = useState<readonly string[]>(MOVES);
+/** Items ranked by votes: shuffling re-ranks them, and the rare ones come and go. */
+function RankedItems(): JSX.Element {
+  const [order, setOrder] = useState<readonly string[]>(ITEMS);
   const [rareShown, setRareShown] = useState(false);
   const shown = rareShown ? [...order, ...RARE] : order;
   return (
@@ -32,12 +32,12 @@ function RankedMoves(): JSX.Element {
         </Button>
       </Inline>
       <Stack gap="1">
-        {/* Only showing or hiding the rare moves fades rows; re-ranking glides them. */}
+        {/* Only showing or hiding the rare items fades rows; re-ranking glides them. */}
         <MotionList layoutDependency={rareShown}>
-          {shown.map((move) => (
-            <MotionView key={move} id={move} testID={`row-${move}`}>
+          {shown.map((item) => (
+            <MotionView key={item} id={item} testID={`row-${item}`}>
               <Card style={{ padding: 8 }}>
-                <Text>{move}</Text>
+                <Text>{item}</Text>
               </Card>
             </MotionView>
           ))}
@@ -47,21 +47,21 @@ function RankedMoves(): JSX.Element {
   );
 }
 
-/** Re-rank to glide the rows to their new places; show the rare moves to fade them in. */
+/** Re-rank to glide the rows to their new places; show the rare items to fade them in. */
 export const Ranked: Story = {
   // Plays Web Animations on laid-out rows, which jsdom has neither of: the browser test runner plays it.
   tags: ['needs-layout'],
-  render: () => <RankedMoves />,
+  render: () => <RankedItems />,
   play: async ({ canvas }) => {
     const animations = (testID: string) => canvas.getByTestId(testID).getAnimations().length;
     await userEvent.click(canvas.getByText('Re-rank'));
-    // e4 went from first to last: it glides there.
-    await expect(animations('row-e4')).toBeGreaterThan(0);
+    // Apples went from first to last: it glides there.
+    await expect(animations('row-Apples')).toBeGreaterThan(0);
     await userEvent.click(canvas.getByText('Show rare'));
-    await expect(animations('row-b3')).toBeGreaterThan(0);
+    await expect(animations('row-Limes')).toBeGreaterThan(0);
     await userEvent.click(canvas.getByText('Hide rare'));
     // It fades out where it was, out of reach, then goes.
-    await expect(canvas.getByTestId('row-b3').inert).toBe(true);
-    await waitFor(() => expect(canvas.queryByTestId('row-b3')).toBeNull());
+    await expect(canvas.getByTestId('row-Limes').inert).toBe(true);
+    await waitFor(() => expect(canvas.queryByTestId('row-Limes')).toBeNull());
   },
 };

@@ -16,7 +16,7 @@ test('inside a line of text, the trigger is a span of it, and a tap opens the to
         {'Play '}
         <Tooltip.Root onOpenChange={(open) => opened.push(open)}>
           <Tooltip.Trigger testID="trigger">Bf5</Tooltip.Trigger>
-          <Tooltip.Content>A small board</Tooltip.Content>
+          <Tooltip.Content>A small chart</Tooltip.Content>
         </Tooltip.Root>
         {' next.'}
       </Text>
@@ -29,7 +29,7 @@ test('inside a line of text, the trigger is a span of it, and a tap opens the to
   act(() => {
     fireEvent.click(trigger);
   });
-  expect(screen.getByRole('tooltip').textContent).toBe('A small board');
+  expect(screen.getByRole('tooltip').textContent).toBe('A small chart');
   expect(opened).toEqual([true]);
 });
 
@@ -39,7 +39,7 @@ test('inside a line of text, `open` with no tap shows nothing: there is no box t
       <Text>
         <Tooltip.Root open>
           <Tooltip.Trigger>Bf5</Tooltip.Trigger>
-          <Tooltip.Content>A small board</Tooltip.Content>
+          <Tooltip.Content>A small chart</Tooltip.Content>
         </Tooltip.Root>
       </Text>
     </SilkProvider>,
@@ -54,7 +54,7 @@ test('with only the trigger inside the text, `open` with no tap still shows noth
         <Text>
           <Tooltip.Trigger>Bf5</Tooltip.Trigger>
         </Text>
-        <Tooltip.Content>A small board</Tooltip.Content>
+        <Tooltip.Content>A small chart</Tooltip.Content>
       </Tooltip.Root>
     </SilkProvider>,
   );
@@ -71,7 +71,7 @@ test('a tap’s spot ends with its open: opened again by `open` alone, it shows 
         <Text>
           <Tooltip.Root open={open} onOpenChange={set}>
             <Tooltip.Trigger testID="trigger">Bf5</Tooltip.Trigger>
-            <Tooltip.Content>A small board</Tooltip.Content>
+            <Tooltip.Content>A small chart</Tooltip.Content>
           </Tooltip.Root>
         </Text>
       </SilkProvider>

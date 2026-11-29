@@ -103,12 +103,12 @@ function TooltipPlacementDemo(): JSX.Element {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger style={{ alignSelf: 'flex-start' }}>
-        <Button>Engine</Button>
+        <Button>Sync</Button>
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom" align="start" style={{ maxWidth: 200 }}>
         <Stack gap="1">
-          <Text role="label">Stockfish 19</Text>
-          <Text tone="secondary">Plays the move it judges best.</Text>
+          <Text role="label">Auto-sync</Text>
+          <Text tone="secondary">Saves your changes as you type.</Text>
         </Stack>
       </Tooltip.Content>
     </Tooltip.Root>

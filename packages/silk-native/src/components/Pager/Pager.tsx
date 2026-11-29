@@ -218,7 +218,7 @@ export interface PagerNamespace<V extends string = string> {
 /**
  * `Pager` typed for a union of page values, so `onValueChange` hands back a
  * `V` and each of its `Page`s' `value` must be one:
- * `const LessonPager = createPager<'lesson' | 'notes'>();`. A compound
+ * `const MailPager = createPager<'inbox' | 'archive'>();`. A compound
  * component can't infer `V` from its children, so it is named here. It
  * returns `Pager` itself, so it costs nothing, in a generic component too.
  */

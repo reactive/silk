@@ -224,7 +224,7 @@ dialogTest('A tooltip inside a Dialog opens in its Modal, and Escape closes only
         <BaseDialog.Content>
           <Tooltip.Root defaultOpen onOpenChange={(open) => changes.push(`tooltip ${open}`)}>
             <Tooltip.Trigger>
-              <Text>Moves on the board</Text>
+              <Text>Items in the list</Text>
             </Tooltip.Trigger>
             <Tooltip.Content>Only in Explore</Tooltip.Content>
           </Tooltip.Root>

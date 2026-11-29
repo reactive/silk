@@ -22,7 +22,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const PANES = ['Moves', 'Notes', 'Scoresheet'] as const;
+const PANES = ['Inbox', 'Drafts', 'Archive'] as const;
 type PaneName = (typeof PANES)[number];
 /** Typed by its panes, so `onValueChange` hands back a `PaneName`, with no cast. */
 const Pager = createPager<PaneName>();
@@ -49,7 +49,7 @@ function PagerDemo({
   readonly disabled?: PaneName;
   readonly indicator?: boolean;
 }): JSX.Element {
-  const [pane, setPane] = useState<PaneName>('Moves');
+  const [pane, setPane] = useState<PaneName>('Inbox');
   // The escape hatch: the root takes a View ref and View props.
   const root = useRef<ComponentRef<typeof View>>(null);
   return (
@@ -89,7 +89,7 @@ function PagerDemo({
 export const Controlled: Story = { render: () => <PagerDemo /> };
 
 /** A swipe passes the disabled page by, to the page beyond; only its button shows it. */
-export const DisabledPage: Story = { render: () => <PagerDemo disabled="Notes" /> };
+export const DisabledPage: Story = { render: () => <PagerDemo disabled="Drafts" /> };
 
 /**
  * A dot for each page at the pager's foot, the shown page's a pill that
@@ -99,7 +99,7 @@ export const DisabledPage: Story = { render: () => <PagerDemo disabled="Notes" /
 export const Indicator: Story = {
   // Measures widths, which jsdom doesn't lay out: the browser test runner plays it.
   tags: ['needs-layout'],
-  render: () => <PagerDemo indicator disabled="Scoresheet" />,
+  render: () => <PagerDemo indicator disabled="Archive" />,
   play: async ({ canvas }) => {
     // The pill is the widest dot: its page is the shown one.
     const pill = () => {
@@ -109,7 +109,7 @@ export const Indicator: Story = {
       return widths.indexOf(Math.max(...widths));
     };
     await expect(pill()).toBe(0);
-    await userEvent.click(canvas.getByRole('button', { name: 'Notes' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Drafts' }));
     await waitFor(() => expect(pill()).toBe(1));
   },
 };
@@ -123,28 +123,28 @@ export const ScrollingPage: Story = {
   tags: ['needs-layout'],
   render: () => (
     <Pager.Root
-      value="Moves"
+      value="Inbox"
       onValueChange={() => {}}
       style={{ width: 360, height: 140 }}
       testID="pager"
     >
-      <Pager.Page value="Moves" testID="page">
+      <Pager.Page value="Inbox" testID="page">
         {/* Focusable, so a keyboard can scroll it. */}
-        <ScrollView testID="moves" focusable aria-label="Moves">
+        <ScrollView testID="inbox" focusable aria-label="Inbox">
           {Array.from({ length: 20 }, (_, move) => (
             <Text key={move}>Move {move + 1}</Text>
           ))}
         </ScrollView>
       </Pager.Page>
-      <Pager.Page value="Notes">
-        <Text>Notes</Text>
+      <Pager.Page value="Drafts">
+        <Text>Drafts</Text>
       </Pager.Page>
     </Pager.Root>
   ),
   play: async ({ canvas }) => {
     const height = (testID: string) => canvas.getByTestId(testID).getBoundingClientRect().height;
     await expect(height('page')).toBe(height('pager'));
-    const moves = canvas.getByTestId('moves');
-    await expect(moves.scrollHeight).toBeGreaterThan(moves.clientHeight);
+    const inbox = canvas.getByTestId('inbox');
+    await expect(inbox.scrollHeight).toBeGreaterThan(inbox.clientHeight);
   },
 };
