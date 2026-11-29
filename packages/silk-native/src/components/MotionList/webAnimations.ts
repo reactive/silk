@@ -20,7 +20,7 @@ export interface Point {
   readonly x: number;
   readonly y: number;
 }
-const ORIGIN: Point = { x: 0, y: 0 };
+export const ORIGIN: Point = { x: 0, y: 0 };
 
 /** The DOM element behind a `MotionView`, as far as the list's bookkeeping needs it */
 export interface MotionElement {
@@ -78,6 +78,24 @@ export function translateOf(el: MotionElement): Point | undefined {
   // `x` alone while `y` is 0; `?? ''` for a browser without the `translate` property
   const [x, y] = (getComputedStyle(dom(el)).translate ?? '').split(' ').map(parseFloat);
   return { x: x || 0, y: y || 0 };
+}
+
+/**
+ * Where layout puts `el`, without the glides `shown` holds (each one's
+ * `translateOf`): its place on screen less the offsets of it and of the
+ * elements it's inside. Reading them, not stopping the glides to measure,
+ * lets a glide run on.
+ */
+export function restOf(el: MotionElement, shown: ReadonlyMap<MotionElement, Point>): Point {
+  const { at } = measureOf(el);
+  if (!shown.size) return at;
+  let { x, y } = at;
+  for (let up: MotionElement | null = el; up; up = up.parentElement) {
+    const translate = shown.get(up);
+    if (translate) x -= translate.x;
+    if (translate) y -= translate.y;
+  }
+  return { x, y };
 }
 
 /**

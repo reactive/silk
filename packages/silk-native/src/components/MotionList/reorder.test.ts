@@ -42,6 +42,16 @@ rs.mock('./webAnimations.js', () => ({
   },
   isCrossing: (el: unknown) => mocked.crossing.has(el),
   translateOf: (el: unknown) => mocked.translate.get(el),
+  ORIGIN: { x: 0, y: 0 },
+  // as the real one: its place on screen less the shown offsets of it and what it's inside
+  restOf: (el: MotionElement, shown: Map<unknown, Point>) => {
+    let { x, y } = mocked.layout.get(el) as Point;
+    for (let up: MotionElement | null = el; up; up = up.parentElement) {
+      x -= shown.get(up)?.x ?? 0;
+      y -= shown.get(up)?.y ?? 0;
+    }
+    return { x, y };
+  },
   stop: (...args: unknown[]) => {
     mocked.crossing.delete(args[0]);
     mocked.call('stop', args);

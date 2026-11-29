@@ -634,24 +634,8 @@ test('a page keeps its state when pages before it come and go', () => {
   expect(mounts).toBe(1);
 });
 
-// The types themselves are pinned where they're typechecked: apps/docs' Pager stories.
-test('createPager gives the same pager, handing back its values', () => {
+// Its types are pinned where they're typechecked: apps/docs' Pager stories.
+test('createPager gives the same pager', () => {
   const Typed = createPager<'a' | 'b'>();
-  expect(Typed.Root).toBe(Pager.Root);
-  const proposals: ('a' | 'b')[] = [];
-  render(
-    <SilkProvider>
-      <Typed.Root testID="pager" value="a" onValueChange={(value) => proposals.push(value)}>
-        <Typed.Page value="a">
-          <Text>a</Text>
-        </Typed.Page>
-        <Typed.Page value="b">
-          <Text>b</Text>
-        </Typed.Page>
-      </Typed.Root>
-    </SilkProvider>,
-  );
-  layOut();
-  swipe(-240, 0, 100);
-  expect(proposals).toEqual(['b']);
+  expect(Typed).toBe(Pager);
 });

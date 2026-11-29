@@ -14,8 +14,10 @@ import {
   leave,
   measureOf,
   type MotionElement,
+  ORIGIN,
   type Point,
   type Position,
+  restOf,
   stop,
   translateOf,
 } from './webAnimations.js';
@@ -136,22 +138,6 @@ interface Move {
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
 const same = (a: Point, b: Point) =>
   Math.abs(a.x - b.x) <= SUBPIXEL && Math.abs(a.y - b.y) <= SUBPIXEL;
-const ORIGIN: Point = { x: 0, y: 0 };
-
-/**
- * Where layout puts `el`, without this list's glides: its place on screen
- * less the `shown` offsets of it and the items it's inside. Reading them,
- * not stopping the glides to measure, lets a glide run on.
- */
-function restOf(el: MotionElement, shown: ReadonlyMap<MotionElement, Point>): Point {
-  let { at } = measureOf(el);
-  if (!shown.size) return at;
-  for (const up of [el, ...ancestors(el)]) {
-    const translate = shown.get(up);
-    if (translate) at = minus(at, translate);
-  }
-  return at;
-}
 const offsetOf = ({ was, at }: Move): Point => minus(was, at);
 
 /** px: a move this short crosses nothing */
