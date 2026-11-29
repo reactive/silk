@@ -42,8 +42,6 @@ interface Glide {
   readonly animation: Animation;
   readonly spring: Spring;
   readonly start: readonly [x: SpringState, y: SpringState];
-  /** Where it lands: `el`'s place on screen, without glides, when it started. */
-  readonly to: Point;
   /** The inline `z-index` the element had, while the glide lifts it over the others. */
   readonly unlifted: string | undefined;
 }
@@ -70,31 +68,29 @@ export function measureOf(el: MotionElement): Position {
 }
 
 /**
- * How far `el`'s glide has it from its place in the layout right now (px),
+ * How far `el`'s glide in flight has it from its place in the layout (px),
  * as the browser shows it, not as the spring has it: the keyframes are
  * samples, and only the shown offset subtracts out of a measure exactly.
+ * None when it isn't gliding.
  */
-export function translateOf(el: MotionElement): Point {
-  if (!glides.has(dom(el))) return ORIGIN;
-  // `none` once it's done, and `x` alone while `y` is 0
-  const [x, y] = getComputedStyle(dom(el)).translate.split(' ').map(parseFloat);
+export function translateOf(el: MotionElement): Point | undefined {
+  if (!glides.has(dom(el))) return;
+  // `x` alone while `y` is 0; `?? ''` for a browser without the `translate` property
+  const [x, y] = (getComputedStyle(dom(el)).translate ?? '').split(' ').map(parseFloat);
   return { x: x || 0, y: y || 0 };
 }
 
-/** Where `el`'s glide lands (`to`), if it has one. */
-export const destinationOf = (el: MotionElement): Point | undefined => glides.get(dom(el))?.to;
-
 /**
- * Springs `el`'s `translate` from `from` to `to`, where layout puts it,
- * keeping `velocity` (px/s), in place of any glide it had. A `lifted` glide
- * raises `el` over its siblings, as it crosses them, until it lands or stops.
+ * Springs `el`'s `translate` from `from` to where layout puts it, keeping
+ * `velocity` (px/s), in place of any glide it had. A `lifted` glide raises
+ * `el` over its siblings, as it crosses them, until it lands or stops.
  */
 export function glide(
   el: MotionElement,
   spring: Spring,
   from: Point,
   velocity: Point,
-  { lifted, to }: { readonly lifted: boolean; readonly to: Point },
+  { lifted }: { readonly lifted: boolean },
 ): void {
   stop(el);
   const node = dom(el);
@@ -115,10 +111,9 @@ export function glide(
   // every frame replaces each glide before a pending one would have moved.
   const now = node.ownerDocument.timeline?.currentTime;
   if (now != null) animation.startTime = now;
-  glides.set(node, { animation, spring, start, to, unlifted: lifted ? node.style.zIndex : undefined });
-  if (!lifted) return;
-  node.style.zIndex = LIFTED;
-  // Only a glide that lands: one stopped first is put down by `stop`.
+  glides.set(node, { animation, spring, start, unlifted: lifted ? node.style.zIndex : undefined });
+  if (lifted) node.style.zIndex = LIFTED;
+  // A glide that lands is forgotten, and put down: one stopped first already was, by `stop`.
   animation.addEventListener('finish', () => {
     if (glides.get(node)?.animation === animation) stop(el);
   });

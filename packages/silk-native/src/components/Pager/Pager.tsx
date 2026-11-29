@@ -217,12 +217,13 @@ export interface PagerNamespace<V extends string = string> {
 
 /**
  * `Pager` typed for a union of page values, so `onValueChange` hands back a
- * `V` and each `Page`'s `value` must be one. Call it once, outside a
- * component: `const LessonPager = createPager<'lesson' | 'notes'>();`. A
- * compound component can't infer `V` from its children, so it is named here.
+ * `V` and each of its `Page`s' `value` must be one:
+ * `const LessonPager = createPager<'lesson' | 'notes'>();`. A compound
+ * component can't infer `V` from its children, so it is named here. It
+ * returns `Pager` itself, so it costs nothing, in a generic component too.
  */
 export function createPager<V extends string>(): PagerNamespace<V> {
-  // Sound: every value `Root` hands back is one of its pages' values, and each page's is a `V`.
+  // `Root` hands back only its pages' values: `V`s, as long as each page is this pager's `Page`.
   return Pager as unknown as PagerNamespace<V>;
 }
 

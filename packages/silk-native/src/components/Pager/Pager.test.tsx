@@ -634,7 +634,8 @@ test('a page keeps its state when pages before it come and go', () => {
   expect(mounts).toBe(1);
 });
 
-test('createPager types the values: onValueChange hands one back, and a page must name one', () => {
+// The types themselves are pinned where they're typechecked: apps/docs' Pager stories.
+test('createPager gives the same pager, handing back its values', () => {
   const Typed = createPager<'a' | 'b'>();
   expect(Typed.Root).toBe(Pager.Root);
   const proposals: ('a' | 'b')[] = [];
@@ -653,6 +654,4 @@ test('createPager types the values: onValueChange hands one back, and a page mus
   layOut();
   swipe(-240, 0, 100);
   expect(proposals).toEqual(['b']);
-  // @ts-expect-error -- 'c' is not one of the pager's values
-  void (<Typed.Page value="c" />);
 });

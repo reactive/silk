@@ -11,8 +11,7 @@ const mocked = rs.hoisted(() => {
   const hidden = new Set<unknown>();
   /** Elements in a lifted glide. */
   const crossing = new Set<unknown>();
-  /** Where each element's glide lands, and how far it has the element from there now. */
-  const destination = new Map<unknown, unknown>();
+  /** How far each element's glide in flight has it from its place. */
   const translate = new Map<unknown, unknown>();
   const calls: [string, ...unknown[]][] = [];
   const call = (name: string, args: unknown[], result?: unknown) => {
@@ -21,7 +20,7 @@ const mocked = rs.hoisted(() => {
   };
   /** Whether a recorded glide's arguments lift it. */
   const isLifted = (args: unknown[]) => (args[4] as { lifted: boolean }).lifted;
-  return { layout, velocity, hidden, crossing, destination, translate, calls, call, isLifted };
+  return { layout, velocity, hidden, crossing, translate, calls, call, isLifted };
 });
 
 rs.mock('./webAnimations.js', () => ({
@@ -39,15 +38,12 @@ rs.mock('./webAnimations.js', () => ({
   glide: (...args: unknown[]) => {
     mocked.crossing.delete(args[0]);
     if (mocked.isLifted(args)) mocked.crossing.add(args[0]);
-    mocked.destination.set(args[0], (args[4] as { to: unknown }).to);
     mocked.call('glide', args);
   },
   isCrossing: (el: unknown) => mocked.crossing.has(el),
-  destinationOf: (el: unknown) => mocked.destination.get(el),
-  translateOf: (el: unknown) => mocked.translate.get(el) ?? { x: 0, y: 0 },
+  translateOf: (el: unknown) => mocked.translate.get(el),
   stop: (...args: unknown[]) => {
     mocked.crossing.delete(args[0]);
-    mocked.destination.delete(args[0]);
     mocked.call('stop', args);
   },
   arrive: (...args: unknown[]) => mocked.call('arrive', args),
@@ -89,7 +85,6 @@ beforeEach(() => {
   mocked.velocity.clear();
   mocked.hidden.clear();
   mocked.crossing.clear();
-  mocked.destination.clear();
   mocked.translate.clear();
   mocked.calls.length = 0;
 });
@@ -101,7 +96,7 @@ describe('reorder', () => {
     mocked.layout.set(row, { x: 0, y: 40 });
     reorder(before, new Map([['a', row]]), motion, { fades: true });
     expect(named('glide')).toEqual([
-      [row, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false, to: { x: 0, y: 40 } }],
+      [row, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false }],
     ]);
   });
 
@@ -153,7 +148,7 @@ describe('reorder', () => {
     mocked.layout.set(row, { x: 0, y: -40 });
     reorder(before, new Map([['a', row]]), motion, { fades: false });
     expect(named('glide')).toEqual([
-      [row, motion.glide, { x: 0, y: 40 }, { x: 0, y: 300 }, { lifted: false, to: { x: 0, y: -40 } }],
+      [row, motion.glide, { x: 0, y: 40 }, { x: 0, y: 300 }, { lifted: false }],
     ]);
   });
 
@@ -250,7 +245,7 @@ describe('reorder', () => {
       { fades: false },
     );
     expect(named('glide')).toEqual([
-      [moved, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false, to: { x: 0, y: 40 } }],
+      [moved, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false }],
     ]);
     expect(named('arrive')).toEqual([]);
     expect(named('leave')).toEqual([]);
@@ -271,6 +266,7 @@ describe('reorder', () => {
     // its place moved on to y 25 under it, while its glide still has it 5 short of y 20
     mocked.translate.set(first, { x: 0, y: -5 });
     mocked.layout.set(first, { x: 0, y: 20 });
+    mocked.translate.set(second, { x: 0, y: 0 });
     mocked.calls.length = 0;
     reorder(before, items, motion, { fades: false });
     expect(lifted()).toEqual([first]);
@@ -292,20 +288,33 @@ describe('reorder', () => {
     expect(mocked.calls).toEqual([]);
   });
 
-  test('an item riding a carrier whose glide restarts restarts too', () => {
+  test('a row gliding inside a group at rest runs on', () => {
     const group = element({ x: 0, y: 0 });
-    const row = element({ x: 0, y: 10 }, group);
+    // 10 short of its place at y 30
+    const row = element({ x: 0, y: 20 }, group);
+    mocked.translate.set(row, { x: 0, y: -10 });
     const items = new Map([
       ['group', group],
       ['row', row],
     ]);
-    mocked.destination.set(group, { x: 0, y: 0 });
-    mocked.destination.set(row, { x: 0, y: 30 });
+    reorder(measure(items), items, motion, { fades: false });
+    expect(mocked.calls).toEqual([]);
+  });
+
+  test('a row riding a group that moves keeps its own glide, inside the group’s', () => {
+    const group = element({ x: 0, y: 0 });
+    const row = element({ x: 0, y: 20 }, group);
+    mocked.translate.set(row, { x: 0, y: -10 });
+    const items = new Map([
+      ['group', group],
+      ['row', row],
+    ]);
     const before = measure(items);
     mocked.layout.set(group, { x: 0, y: 100 });
-    mocked.layout.set(row, { x: 0, y: 30 });
+    mocked.layout.set(row, { x: 0, y: 120 });
     reorder(before, items, motion, { fades: false });
-    expect(named('glide').map(([el]) => el)).toEqual([group, row]);
+    const from = new Map(named('glide').map(([el, , offset]) => [el, offset]));
+    expect([...from]).toEqual([[group, { x: 0, y: -100 }]]);
   });
 });
 

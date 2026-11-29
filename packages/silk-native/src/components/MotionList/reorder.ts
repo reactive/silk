@@ -4,11 +4,11 @@
  * (adapted from the motion code of data-client's website).
  */
 import type { MotionRecord, Spring } from '@reactive/silk-core';
+import { SUBPIXEL } from '../../motion/subpixel.js';
 import type { MotionKey } from './types.js';
 import {
   ancestors,
   arrive,
-  destinationOf,
   glide,
   isCrossing,
   leave,
@@ -19,7 +19,6 @@ import {
   stop,
   translateOf,
 } from './webAnimations.js';
-import { SUBPIXEL } from '../../motion/subpixel.js';
 
 type Items = ReadonlyMap<MotionKey, MotionElement>;
 export type Positions = ReadonlyMap<MotionKey, Position>;
@@ -75,12 +74,16 @@ export function reorder(
 ): void {
   // read before `glide` restarts, and so puts down, the lifted glides
   const wereCrossing = new Set([...items.values()].filter(isCrossing));
-  const listed = new Set(items.values());
+  const shown = new Map<MotionElement, Point>();
+  for (const el of items.values()) {
+    const translate = translateOf(el);
+    if (translate) shown.set(el, translate);
+  }
   const moves = new Map<MotionElement, Move>();
   const arrivals: MotionElement[] = [];
   for (const [key, el] of items) {
     const was = before.get(key);
-    if (was) moves.set(el, { velocity: was.velocity, was: was.at, at: restOf(el, listed) });
+    if (was) moves.set(el, { velocity: was.velocity, was: was.at, at: restOf(el, shown) });
     else arrivals.push(el);
   }
   // every read is done: start the animations
@@ -90,34 +93,21 @@ export function reorder(
     // a carried item travels, and keeps the speed, its carrier's glide doesn't give it
     const from = carried ? minus(offsetOf(move), offsetOf(carried)) : offsetOf(move);
     const velocity = carried ? minus(move.velocity, carried.velocity) : move.velocity;
-    return { el, carrier, to: move.at, from, velocity, length: Math.hypot(from.x, from.y) };
+    return { el, from, velocity, length: Math.hypot(from.x, from.y) };
   });
   const farthest = Math.max(0, ...planned.map(({ length }) => length));
-  const lifts = new Map(
-    planned.map(({ el, length }) => [
-      el,
-      // a crossing interrupted by another commit carries on lifted
+  for (const { el, from, velocity, length } of planned) {
+    // a crossing interrupted by another commit carries on lifted
+    const lifted =
       length > NUDGE &&
-        (wereCrossing.has(el) || (length >= farthest / 2 && passesAnother(el, moves))),
-    ]),
-  );
-  // A glide still headed where its item now rests runs on, unless it must lift now or its
-  // carrier's glide restarts: this one moves against the carrier's, so it would jump.
-  const keeps = new Map<MotionElement, boolean>();
-  const keeping = (el: MotionElement, carrier: MotionElement | undefined): boolean => {
-    let keep = keeps.get(el);
-    if (keep !== undefined) return keep;
-    const { at } = moves.get(el)!;
-    keep =
-      same(destinationOf(el), at) &&
-      (!lifts.get(el) || wereCrossing.has(el)) &&
-      (!carrier || keeping(carrier, carrierOf(carrier, moves)));
-    keeps.set(el, keep);
-    return keep;
-  };
-  for (const { el, carrier, to, from, velocity } of planned) {
-    if (keeping(el, carrier)) continue;
-    glide(el, motion.glide, from, velocity, { lifted: lifts.get(el)!, to });
+      (wereCrossing.has(el) || (length >= farthest / 2 && passesAnother(el, moves)));
+    // A glide already where a new one would start runs on, unless it must lift now; an item
+    // at rest with nowhere to go stays put.
+    const translate = shown.get(el);
+    const runsOn = translate
+      ? same(from, translate) && (!lifted || wereCrossing.has(el))
+      : same(from, ORIGIN) && !velocity.x && !velocity.y;
+    if (!runsOn) glide(el, motion.glide, from, velocity, { lifted });
   }
   for (const el of arrivals) stop(el);
   if (!fades) return;
@@ -144,18 +134,22 @@ interface Move {
 }
 
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
-const same = (a: Point | undefined, b: Point) =>
-  !!a && Math.abs(a.x - b.x) <= SUBPIXEL && Math.abs(a.y - b.y) <= SUBPIXEL;
+const same = (a: Point, b: Point) =>
+  Math.abs(a.x - b.x) <= SUBPIXEL && Math.abs(a.y - b.y) <= SUBPIXEL;
+const ORIGIN: Point = { x: 0, y: 0 };
 
 /**
- * Where layout puts `el`, without the glides in flight: its place on screen
- * less its own glide's offset and those of the items of this list it's
- * inside. Reading them, not stopping the glides to measure, lets a glide
- * whose destination stayed run on.
+ * Where layout puts `el`, without this list's glides: its place on screen
+ * less the `shown` offsets of it and the items it's inside. Reading them,
+ * not stopping the glides to measure, lets a glide run on.
  */
-function restOf(el: MotionElement, listed: ReadonlySet<MotionElement>): Point {
+function restOf(el: MotionElement, shown: ReadonlyMap<MotionElement, Point>): Point {
   let { at } = measureOf(el);
-  for (const up of [el, ...ancestors(el)]) if (listed.has(up)) at = minus(at, translateOf(up));
+  if (!shown.size) return at;
+  for (const up of [el, ...ancestors(el)]) {
+    const translate = shown.get(up);
+    if (translate) at = minus(at, translate);
+  }
   return at;
 }
 const offsetOf = ({ was, at }: Move): Point => minus(was, at);

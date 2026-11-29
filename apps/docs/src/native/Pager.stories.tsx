@@ -1,4 +1,12 @@
-import { Button, Card, Inline, Pager, Stack, Text, usePagerIsActive } from '@reactive/silk-native';
+import {
+  Button,
+  Card,
+  createPager,
+  Inline,
+  Stack,
+  Text,
+  usePagerIsActive,
+} from '@reactive/silk-native';
 import { type ComponentRef, type JSX, useRef, useState } from 'react';
 import { ScrollView, type View } from 'react-native';
 import type { Meta, StoryObj } from 'storybook-react-rsbuild';
@@ -15,6 +23,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const PANES = ['Moves', 'Notes', 'Scoresheet'] as const;
+type PaneName = (typeof PANES)[number];
+/** Typed by its panes, so `onValueChange` hands back a `PaneName`, with no cast. */
+const Pager = createPager<PaneName>();
 
 /** A page's body, which says whether its pager shows it. */
 function Pane({ name }: { readonly name: string }): JSX.Element {
@@ -35,10 +46,10 @@ function PagerDemo({
   indicator = false,
 }: {
   readonly refuse?: boolean;
-  readonly disabled?: string;
+  readonly disabled?: PaneName;
   readonly indicator?: boolean;
 }): JSX.Element {
-  const [pane, setPane] = useState<string>('Moves');
+  const [pane, setPane] = useState<PaneName>('Moves');
   // The escape hatch: the root takes a View ref and View props.
   const root = useRef<ComponentRef<typeof View>>(null);
   return (
