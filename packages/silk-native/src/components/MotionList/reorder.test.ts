@@ -11,6 +11,9 @@ const mocked = rs.hoisted(() => {
   const hidden = new Set<unknown>();
   /** Elements in a lifted glide. */
   const crossing = new Set<unknown>();
+  /** Where each element's glide lands, and how far it has the element from there now. */
+  const destination = new Map<unknown, unknown>();
+  const translate = new Map<unknown, unknown>();
   const calls: [string, ...unknown[]][] = [];
   const call = (name: string, args: unknown[], result?: unknown) => {
     calls.push([name, ...args]);
@@ -18,7 +21,7 @@ const mocked = rs.hoisted(() => {
   };
   /** Whether a recorded glide's arguments lift it. */
   const isLifted = (args: unknown[]) => (args[4] as { lifted: boolean }).lifted;
-  return { layout, velocity, hidden, crossing, calls, call, isLifted };
+  return { layout, velocity, hidden, crossing, destination, translate, calls, call, isLifted };
 });
 
 rs.mock('./webAnimations.js', () => ({
@@ -34,12 +37,17 @@ rs.mock('./webAnimations.js', () => ({
     height: mocked.hidden.has(el) ? 0 : 10,
   }),
   glide: (...args: unknown[]) => {
+    mocked.crossing.delete(args[0]);
     if (mocked.isLifted(args)) mocked.crossing.add(args[0]);
+    mocked.destination.set(args[0], (args[4] as { to: unknown }).to);
     mocked.call('glide', args);
   },
   isCrossing: (el: unknown) => mocked.crossing.has(el),
+  destinationOf: (el: unknown) => mocked.destination.get(el),
+  translateOf: (el: unknown) => mocked.translate.get(el) ?? { x: 0, y: 0 },
   stop: (...args: unknown[]) => {
     mocked.crossing.delete(args[0]);
+    mocked.destination.delete(args[0]);
     mocked.call('stop', args);
   },
   arrive: (...args: unknown[]) => mocked.call('arrive', args),
@@ -81,6 +89,8 @@ beforeEach(() => {
   mocked.velocity.clear();
   mocked.hidden.clear();
   mocked.crossing.clear();
+  mocked.destination.clear();
+  mocked.translate.clear();
   mocked.calls.length = 0;
 });
 
@@ -91,7 +101,7 @@ describe('reorder', () => {
     mocked.layout.set(row, { x: 0, y: 40 });
     reorder(before, new Map([['a', row]]), motion, { fades: true });
     expect(named('glide')).toEqual([
-      [row, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false }],
+      [row, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false, to: { x: 0, y: 40 } }],
     ]);
   });
 
@@ -143,7 +153,7 @@ describe('reorder', () => {
     mocked.layout.set(row, { x: 0, y: -40 });
     reorder(before, new Map([['a', row]]), motion, { fades: false });
     expect(named('glide')).toEqual([
-      [row, motion.glide, { x: 0, y: 40 }, { x: 0, y: 300 }, { lifted: false }],
+      [row, motion.glide, { x: 0, y: 40 }, { x: 0, y: 300 }, { lifted: false, to: { x: 0, y: -40 } }],
     ]);
   });
 
@@ -240,31 +250,87 @@ describe('reorder', () => {
       { fades: false },
     );
     expect(named('glide')).toEqual([
-      [moved, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false }],
+      [moved, motion.glide, { x: 0, y: -40 }, { x: 0, y: 0 }, { lifted: false, to: { x: 0, y: 40 } }],
     ]);
     expect(named('arrive')).toEqual([]);
     expect(named('leave')).toEqual([]);
   });
 
-  test('keeps a crossing item lifted when another commit interrupts its glide', () => {
-    const first = element({ x: 0, y: 0 });
-    const second = element({ x: 0, y: 20 });
-    const items = new Map([
-      ['first', first],
-      ['second', second],
-    ]);
-    const swapped = measure(items);
-    mocked.layout.set(first, { x: 0, y: 20 });
-    mocked.layout.set(second, { x: 0, y: 0 });
-    reorder(swapped, items, motion, { fades: true });
-    // Mid-glide, each has already passed the other: by position alone neither crosses now.
+  test('a crossing glide another commit leaves headed the same way runs on, lifted', () => {
+    const [first, second, items] = swap();
+    midway(first, second, items);
+    expect(named('glide')).toEqual([]);
+    expect(named('stop')).toEqual([]);
+    expect([...mocked.crossing]).toEqual([first, second]);
+  });
+
+  test('a crossing glide another commit sends elsewhere restarts lifted', () => {
+    const [first, second, items] = swap();
     mocked.layout.set(first, { x: 0, y: 15 });
-    mocked.layout.set(second, { x: 0, y: 5 });
-    const midway = measure(items);
+    const before = measure(items);
+    // its place moved on to y 25 under it, while its glide still has it 5 short of y 20
+    mocked.translate.set(first, { x: 0, y: -5 });
     mocked.layout.set(first, { x: 0, y: 20 });
-    mocked.layout.set(second, { x: 0, y: 0 });
     mocked.calls.length = 0;
-    reorder(midway, items, motion, { fades: false });
-    expect(lifted()).toEqual([first, second]);
+    reorder(before, items, motion, { fades: false });
+    expect(lifted()).toEqual([first]);
+    expect(named('glide')[0]![2]).toEqual({ x: 0, y: -10 });
+    expect(mocked.crossing.has(second)).toBe(true);
+  });
+
+  test('a glide whose destination stayed runs on: its offset comes off the measure', () => {
+    const row = element({ x: 0, y: 0 });
+    const items = new Map([['a', row]]);
+    const before = measure(items);
+    mocked.layout.set(row, { x: 0, y: 40 });
+    reorder(before, items, motion, { fades: false });
+    // halfway to y 40, so 20 short of it
+    mocked.layout.set(row, { x: 0, y: 20 });
+    mocked.translate.set(row, { x: 0, y: -20 });
+    mocked.calls.length = 0;
+    reorder(measure(items), items, motion, { fades: false });
+    expect(mocked.calls).toEqual([]);
+  });
+
+  test('an item riding a carrier whose glide restarts restarts too', () => {
+    const group = element({ x: 0, y: 0 });
+    const row = element({ x: 0, y: 10 }, group);
+    const items = new Map([
+      ['group', group],
+      ['row', row],
+    ]);
+    mocked.destination.set(group, { x: 0, y: 0 });
+    mocked.destination.set(row, { x: 0, y: 30 });
+    const before = measure(items);
+    mocked.layout.set(group, { x: 0, y: 100 });
+    mocked.layout.set(row, { x: 0, y: 30 });
+    reorder(before, items, motion, { fades: false });
+    expect(named('glide').map(([el]) => el)).toEqual([group, row]);
   });
 });
+
+/** Two items that swapped places, each gliding to the other's, lifted. */
+function swap() {
+  const first = element({ x: 0, y: 0 });
+  const second = element({ x: 0, y: 20 });
+  const items = new Map([
+    ['first', first],
+    ['second', second],
+  ]);
+  const before = measure(items);
+  mocked.layout.set(first, { x: 0, y: 20 });
+  mocked.layout.set(second, { x: 0, y: 0 });
+  reorder(before, items, motion, { fades: true });
+  return [first, second, items] as const;
+}
+
+/** Commits again with each item partway, past the other: by position alone neither crosses now. */
+function midway(first: MotionElement, second: MotionElement, items: Map<string, MotionElement>) {
+  mocked.layout.set(first, { x: 0, y: 15 });
+  mocked.layout.set(second, { x: 0, y: 5 });
+  const before = measure(items);
+  mocked.translate.set(first, { x: 0, y: -5 });
+  mocked.translate.set(second, { x: 0, y: 5 });
+  mocked.calls.length = 0;
+  reorder(before, items, motion, { fades: false });
+}

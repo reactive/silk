@@ -30,7 +30,7 @@ const still = { x: 0, y: 0 };
 
 test("a lifted glide raises the row while it crosses, then puts back the row's own z-index", () => {
   const { node, el, land } = row('5');
-  glide(el, defaultMotion.brisk, from, still, { lifted: true });
+  glide(el, defaultMotion.brisk, from, still, { lifted: true, to: still });
   expect(node.style.zIndex).toBe('1');
   expect(isCrossing(el)).toBe(true);
   land();
@@ -40,10 +40,10 @@ test("a lifted glide raises the row while it crosses, then puts back the row's o
 
 test('stopping a lifted glide puts the row down; a glide that never lifted leaves its z-index', () => {
   const { node, el, land } = row('5');
-  glide(el, defaultMotion.brisk, from, still, { lifted: true });
+  glide(el, defaultMotion.brisk, from, still, { lifted: true, to: still });
   stop(el);
   expect(node.style.zIndex).toBe('5');
-  glide(el, defaultMotion.brisk, from, still, { lifted: false });
+  glide(el, defaultMotion.brisk, from, still, { lifted: false, to: still });
   expect(node.style.zIndex).toBe('5');
   land();
   expect(node.style.zIndex).toBe('5');
@@ -55,7 +55,7 @@ test('a row that leaves from inside a gliding row fades where it was, not riding
   const child = row('');
   list.append(mover.node);
   document.body.append(list);
-  glide(mover.el, defaultMotion.brisk, from, still, { lifted: false });
+  glide(mover.el, defaultMotion.brisk, from, still, { lifted: false, to: still });
   const position = { at: still, velocity: still, width: 10, height: 10 };
   leave([{ ...position, el: child.el, parent: mover.el }], defaultMotion.fast);
   expect(child.node.parentElement).toBe(list);
@@ -79,7 +79,7 @@ test('a glide starts on the frame showing now, so a list rendering every frame s
   const { el, animations } = row('');
   Object.defineProperty(document, 'timeline', { value: { currentTime: 1234 }, configurable: true });
   try {
-    glide(el, defaultMotion.brisk, from, still, { lifted: false });
+    glide(el, defaultMotion.brisk, from, still, { lifted: false, to: still });
     expect(animations.at(-1)?.startTime).toBe(1234);
   } finally {
     Reflect.deleteProperty(document, 'timeline');
@@ -88,7 +88,7 @@ test('a glide starts on the frame showing now, so a list rendering every frame s
 
 test("landing leaves a z-index React set mid-glide, not the row's old one", () => {
   const { node, el, land } = row('5');
-  glide(el, defaultMotion.brisk, from, still, { lifted: true });
+  glide(el, defaultMotion.brisk, from, still, { lifted: true, to: still });
   node.style.zIndex = '';
   land();
   expect(node.style.zIndex).toBe('');

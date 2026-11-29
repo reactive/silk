@@ -85,7 +85,7 @@ rs.mock('react-native-worklets', () => ({
   scheduleOnUI: (run: (...args: unknown[]) => void, ...args: unknown[]) => run(...args),
 }));
 
-const { Pager, usePagerIsActive } = await import('./Pager.js');
+const { createPager, Pager, usePagerIsActive } = await import('./Pager.js');
 
 /** What each page's `usePagerIsActive` said last. */
 const active: Record<string, boolean> = {};
@@ -632,4 +632,27 @@ test('a page keeps its state when pages before it come and go', () => {
   const { rerender } = render(pager(['a', 'b']));
   rerender(pager(['z', 'a', 'b']));
   expect(mounts).toBe(1);
+});
+
+test('createPager types the values: onValueChange hands one back, and a page must name one', () => {
+  const Typed = createPager<'a' | 'b'>();
+  expect(Typed.Root).toBe(Pager.Root);
+  const proposals: ('a' | 'b')[] = [];
+  render(
+    <SilkProvider>
+      <Typed.Root testID="pager" value="a" onValueChange={(value) => proposals.push(value)}>
+        <Typed.Page value="a">
+          <Text>a</Text>
+        </Typed.Page>
+        <Typed.Page value="b">
+          <Text>b</Text>
+        </Typed.Page>
+      </Typed.Root>
+    </SilkProvider>,
+  );
+  layOut();
+  swipe(-240, 0, 100);
+  expect(proposals).toEqual(['b']);
+  // @ts-expect-error -- 'c' is not one of the pager's values
+  void (<Typed.Page value="c" />);
 });
