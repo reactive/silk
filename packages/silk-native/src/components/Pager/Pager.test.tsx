@@ -85,7 +85,7 @@ rs.mock('react-native-worklets', () => ({
   scheduleOnUI: (run: (...args: unknown[]) => void, ...args: unknown[]) => run(...args),
 }));
 
-const { Pager, usePagerIsActive } = await import('./Pager.js');
+const { createPager, Pager, usePagerIsActive } = await import('./Pager.js');
 
 /** What each page's `usePagerIsActive` said last. */
 const active: Record<string, boolean> = {};
@@ -632,4 +632,10 @@ test('a page keeps its state when pages before it come and go', () => {
   const { rerender } = render(pager(['a', 'b']));
   rerender(pager(['z', 'a', 'b']));
   expect(mounts).toBe(1);
+});
+
+// Its types are pinned where they're typechecked: apps/docs' Pager stories.
+test('createPager gives the same pager', () => {
+  const Typed = createPager<'a' | 'b'>();
+  expect(Typed).toBe(Pager);
 });

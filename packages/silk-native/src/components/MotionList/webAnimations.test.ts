@@ -1,6 +1,14 @@
-import { expect, test } from '@rstest/core';
+import { expect, rs, test } from '@rstest/core';
 import { defaultMotion } from '@reactive/silk-core';
-import { arrive, glide, isCrossing, leave, type MotionElement, stop } from './webAnimations.js';
+import {
+  arrive,
+  glide,
+  isCrossing,
+  leave,
+  type MotionElement,
+  stop,
+  translateOf,
+} from './webAnimations.js';
 
 /**
  * A row whose Web Animations are stand-ins jsdom lacks: `played` lists their
@@ -121,4 +129,22 @@ test('a fade whose easing the browser refuses plays linearly, keeping its fill',
   } finally {
     list.remove();
   }
+});
+
+test('translateOf reads the offset a glide shows, until it lands', () => {
+  const { el, land } = row('');
+  expect(translateOf(el)).toBeUndefined();
+  glide(el, defaultMotion.brisk, from, still, { lifted: false });
+  const computed = rs.spyOn(window, 'getComputedStyle');
+  const shows = (translate: string) =>
+    computed.mockReturnValue({ translate } as CSSStyleDeclaration);
+  shows('12px 5px');
+  expect(translateOf(el)).toEqual({ x: 12, y: 5 });
+  shows('12px');
+  expect(translateOf(el)).toEqual({ x: 12, y: 0 });
+  shows('none');
+  expect(translateOf(el)).toEqual({ x: 0, y: 0 });
+  land();
+  expect(translateOf(el)).toBeUndefined();
+  computed.mockRestore();
 });

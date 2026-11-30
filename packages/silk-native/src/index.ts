@@ -75,7 +75,7 @@ export type {
 export { MotionList, MotionView } from './components/MotionList/MotionList.js';
 export type { MotionListProps, MotionViewProps } from './components/MotionList/types.js';
 
-export { Pager, usePagerIsActive } from './components/Pager/Pager.js';
+export { createPager, Pager, usePagerIsActive } from './components/Pager/Pager.js';
 export type { PagerNamespace, PagerRootProps, PagerPageProps } from './components/Pager/Pager.js';
 export type { PagerIndicatorProps } from './components/Pager/PagerIndicator.js';
 export { gestureConventions } from './gesture/conventions.js';

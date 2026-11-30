@@ -20,7 +20,7 @@ export interface Point {
   readonly x: number;
   readonly y: number;
 }
-const ORIGIN: Point = { x: 0, y: 0 };
+export const ORIGIN: Point = { x: 0, y: 0 };
 
 /** The DOM element behind a `MotionView`, as far as the list's bookkeeping needs it */
 export interface MotionElement {
@@ -68,6 +68,37 @@ export function measureOf(el: MotionElement): Position {
 }
 
 /**
+ * How far `el`'s glide in flight has it from its place in the layout (px),
+ * as the browser shows it, not as the spring has it: the keyframes are
+ * samples, and only the shown offset subtracts out of a measure exactly.
+ * None when it isn't gliding.
+ */
+export function translateOf(el: MotionElement): Point | undefined {
+  if (!glides.has(dom(el))) return;
+  // `x` alone while `y` is 0; `?? ''` for a browser without the `translate` property
+  const [x, y] = (getComputedStyle(dom(el)).translate ?? '').split(' ').map(parseFloat);
+  return { x: x || 0, y: y || 0 };
+}
+
+/**
+ * Where layout puts `el`, without the glides `shown` holds (each one's
+ * `translateOf`): its place on screen less the offsets of it and of the
+ * elements it's inside. Reading them, not stopping the glides to measure,
+ * lets a glide run on.
+ */
+export function restOf(el: MotionElement, shown: ReadonlyMap<MotionElement, Point>): Point {
+  const { at } = measureOf(el);
+  if (!shown.size) return at;
+  let { x, y } = at;
+  for (let up: MotionElement | null = el; up; up = up.parentElement) {
+    const translate = shown.get(up);
+    if (translate) x -= translate.x;
+    if (translate) y -= translate.y;
+  }
+  return { x, y };
+}
+
+/**
  * Springs `el`'s `translate` from `from` to where layout puts it, keeping
  * `velocity` (px/s), in place of any glide it had. A `lifted` glide raises
  * `el` over its siblings, as it crosses them, until it lands or stops.
@@ -99,9 +130,8 @@ export function glide(
   const now = node.ownerDocument.timeline?.currentTime;
   if (now != null) animation.startTime = now;
   glides.set(node, { animation, spring, start, unlifted: lifted ? node.style.zIndex : undefined });
-  if (!lifted) return;
-  node.style.zIndex = LIFTED;
-  // Only a glide that lands: one stopped first is put down by `stop`.
+  if (lifted) node.style.zIndex = LIFTED;
+  // A glide that lands is forgotten, and put down: one stopped first already was, by `stop`.
   animation.addEventListener('finish', () => {
     if (glides.get(node)?.animation === animation) stop(el);
   });

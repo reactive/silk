@@ -4,6 +4,7 @@
  * (adapted from the motion code of data-client's website).
  */
 import type { MotionRecord, Spring } from '@reactive/silk-core';
+import { SUBPIXEL } from '../../motion/subpixel.js';
 import type { MotionKey } from './types.js';
 import {
   ancestors,
@@ -13,9 +14,12 @@ import {
   leave,
   measureOf,
   type MotionElement,
+  ORIGIN,
   type Point,
   type Position,
+  restOf,
   stop,
+  translateOf,
 } from './webAnimations.js';
 
 type Items = ReadonlyMap<MotionKey, MotionElement>;
@@ -70,15 +74,18 @@ export function reorder(
   motion: ListMotion,
   { fades }: { readonly fades: boolean },
 ): void {
-  // read before `stop` puts the lifted glides down
+  // read before `glide` restarts, and so puts down, the lifted glides
   const wereCrossing = new Set([...items.values()].filter(isCrossing));
-  // the final layout, without glides in flight, before measuring it
-  for (const el of items.values()) stop(el);
+  const shown = new Map<MotionElement, Point>();
+  for (const el of items.values()) {
+    const translate = translateOf(el);
+    if (translate) shown.set(el, translate);
+  }
   const moves = new Map<MotionElement, Move>();
   const arrivals: MotionElement[] = [];
   for (const [key, el] of items) {
     const was = before.get(key);
-    if (was) moves.set(el, { velocity: was.velocity, was: was.at, at: measureOf(el).at });
+    if (was) moves.set(el, { velocity: was.velocity, was: was.at, at: restOf(el, shown) });
     else arrivals.push(el);
   }
   // every read is done: start the animations
@@ -96,8 +103,15 @@ export function reorder(
     const lifted =
       length > NUDGE &&
       (wereCrossing.has(el) || (length >= farthest / 2 && passesAnother(el, moves)));
-    glide(el, motion.glide, from, velocity, { lifted });
+    // A glide already where a new one would start runs on, unless it must lift now; an item
+    // at rest with nowhere to go stays put.
+    const translate = shown.get(el);
+    const runsOn = translate
+      ? same(from, translate) && (!lifted || wereCrossing.has(el))
+      : same(from, ORIGIN) && !velocity.x && !velocity.y;
+    if (!runsOn) glide(el, motion.glide, from, velocity, { lifted });
   }
+  for (const el of arrivals) stop(el);
   if (!fades) return;
   leave(
     [...before].filter(([key]) => !items.has(key)).map(([, position]) => position),
@@ -122,6 +136,8 @@ interface Move {
 }
 
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
+const same = (a: Point, b: Point) =>
+  Math.abs(a.x - b.x) <= SUBPIXEL && Math.abs(a.y - b.y) <= SUBPIXEL;
 const offsetOf = ({ was, at }: Move): Point => minus(was, at);
 
 /** px: a move this short crosses nothing */

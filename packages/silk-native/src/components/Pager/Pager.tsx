@@ -19,15 +19,15 @@ import { PagerIndicator } from './PagerIndicator.js';
 import { PagerState } from './pagerState.js';
 import { usePagerDrag } from './usePagerDrag.js';
 
-export interface PagerRootProps extends Omit<ViewProps, 'children'> {
+export interface PagerRootProps<V extends string = string> extends Omit<ViewProps, 'children'> {
   /** The page shown, by its `Pager.Page` `value`. */
-  readonly value: string;
+  readonly value: V;
   /**
    * A swipe let go toward another page: the owner shows it by passing its
    * `value` back, in the same update or a transition. An answer that comes
    * later than that (after an `await`) arrives after the pages settled back.
    */
-  readonly onValueChange: (value: string) => void;
+  readonly onValueChange: (value: V) => void;
   /**
    * The pages, in order: `Pager.Page` elements, each a direct child, and at
    * most one `Pager.Indicator` among them.
@@ -36,9 +36,9 @@ export interface PagerRootProps extends Omit<ViewProps, 'children'> {
   readonly ref?: Ref<ComponentRef<typeof View>>;
 }
 
-export interface PagerPageProps extends ViewProps {
+export interface PagerPageProps<V extends string = string> extends ViewProps {
   /** The page's name, which `Pager.Root`'s `value` shows; unique in its pager. */
-  readonly value: string;
+  readonly value: V;
   /** A swipe passes it by, to the next page beyond: it shows only when the owner names it. */
   readonly disabled?: boolean;
   readonly ref?: Ref<ComponentRef<typeof View>>;
@@ -205,10 +205,26 @@ export function usePagerIsActive(): boolean {
   return use(ActivePage);
 }
 
-export interface PagerNamespace {
-  readonly Root: typeof PagerRoot;
-  readonly Page: typeof PagerPage;
+/**
+ * A pager whose page values are `V`. Its `Root` and `Page` are the same
+ * components as `Pager`'s, only typed narrower.
+ */
+export interface PagerNamespace<V extends string = string> {
+  readonly Root: (props: PagerRootProps<V>) => JSX.Element;
+  readonly Page: (props: PagerPageProps<V>) => JSX.Element;
   readonly Indicator: typeof PagerIndicator;
+}
+
+/**
+ * `Pager` typed for a union of page values, so `onValueChange` hands back a
+ * `V` and each of its `Page`s' `value` must be one:
+ * `const MailPager = createPager<'inbox' | 'archive'>();`. A compound
+ * component can't infer `V` from its children, so it is named here. It
+ * returns `Pager` itself, so it costs nothing, in a generic component too.
+ */
+export function createPager<V extends string>(): PagerNamespace<V> {
+  // `Root` hands back only its pages' values: `V`s, as long as each page is this pager's `Page`.
+  return Pager as unknown as PagerNamespace<V>;
 }
 
 export const Pager: PagerNamespace = {
