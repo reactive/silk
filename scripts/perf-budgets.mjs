@@ -27,10 +27,12 @@ const nativeEntry = join(root, 'packages/silk-native/dist/index.js');
 const nativeSourceEntry = join(root, 'packages/silk-native/src/index.ts');
 const cssPath = join(silkDist, 'index.css');
 const budgetPath = join(root, 'perf-budgets.json');
-const nativePeers = Object.keys(
-  JSON.parse(readFileSync(join(root, 'packages/silk-native/package.json'), 'utf8'))
-    .peerDependencies,
-);
+// A package's peers stay out of its bundles (their subpaths too): the consumer already has them.
+const peersOf = (pkg) =>
+  Object.keys(
+    JSON.parse(readFileSync(join(root, 'packages', pkg, 'package.json'), 'utf8'))
+      .peerDependencies,
+  );
 const write = process.argv.includes('--write');
 
 function gzipBytes(buf) {
@@ -42,7 +44,7 @@ async function measureIsolatedJs(
   tmpDir,
   {
     entryPath = silkEntry,
-    external = ['react', 'react-dom', 'react/jsx-runtime'],
+    external = peersOf('silk'),
     prefix = '',
     conditions = [],
   } = {},
@@ -61,7 +63,6 @@ async function measureIsolatedJs(
     minify: true,
     outfile: join(tmpDir, `${prefix}${exportName}.bundle.js`),
     write: false,
-    // Keep React (and RN for native) external — consumer already has them.
     external,
     logLevel: 'silent',
   });
@@ -75,8 +76,7 @@ async function measureIsolatedJs(
  * load files the other never does. Its budget holds both.
  */
 async function measureNativeJs(exportName, tmpDir) {
-  // Peers stay out (a package's subpaths too): the consumer already has them.
-  const options = { entryPath: nativeEntry, external: nativePeers };
+  const options = { entryPath: nativeEntry, external: peersOf('silk-native') };
   const [app, web] = await Promise.all([
     measureIsolatedJs(exportName, tmpDir, {
       ...options,
@@ -279,10 +279,9 @@ async function main() {
       }
     }
 
-    if (process.exitCode) {
-      process.exit(process.exitCode);
+    if (!process.exitCode) {
+      console.log('perf-budgets: OK');
     }
-    console.log('perf-budgets: OK');
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

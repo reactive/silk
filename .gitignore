@@ -10,6 +10,7 @@ node_modules
 
 # Build
 dist
+scripts/.perf-tmp
 *.tsbuildinfo
 storybook-static
 apps/docs/.storybook-serve
