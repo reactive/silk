@@ -39,21 +39,16 @@ export interface HostedLayer {
   readonly onDismiss: () => void;
 }
 
-/**
- * The layers a window's host draws, in the order they opened, and where in
- * the window the host's corner is, which they are placed from.
- */
+/** The layers a window's host draws, in the order they opened. */
 export interface LayerHost {
   readonly show: (id: string, layer: HostedLayer) => void;
   readonly hide: (id: string) => void;
-  readonly origin: () => Point | undefined;
-  readonly subscribe: (listener: () => void) => () => void;
 }
 
 /** A host, and what only its window uses. */
 export interface WindowHost extends LayerHost {
   readonly layers: () => ReadonlyMap<string, HostedLayer>;
-  readonly setOrigin: (origin: Point) => void;
+  readonly subscribe: (listener: () => void) => () => void;
   /**
    * Asks the layer opened last to close, as back does. False when none is
    * open, or when the one asked last time is still open (its owner keeps it
@@ -62,44 +57,35 @@ export interface WindowHost extends LayerHost {
   readonly dismissTop: () => boolean;
 }
 
-interface HostState {
-  readonly layers: ReadonlyMap<string, HostedLayer>;
-  readonly origin: Point | undefined;
-}
-
 export function createWindowHost(): WindowHost {
-  let state: HostState = { layers: new Map(), origin: undefined };
+  let layers: ReadonlyMap<string, HostedLayer> = new Map();
   // The layer back asked to close last: if its owner keeps it open, the next back goes on.
   let asked: string | undefined;
   const listeners = new Set<() => void>();
-  const update = (next: Partial<HostState>) => {
-    state = { ...state, ...next };
+  const update = (next: ReadonlyMap<string, HostedLayer>) => {
+    layers = next;
     for (const listener of listeners) listener();
   };
   return {
     show: (id, layer) => {
       // A layer opening over the one asked makes that one new to back again once it resurfaces.
-      if (!state.layers.has(id)) asked = undefined;
-      update({ layers: new Map(state.layers).set(id, layer) });
+      if (!layers.has(id)) asked = undefined;
+      update(new Map(layers).set(id, layer));
     },
     hide: (id) => {
-      if (!state.layers.has(id)) return;
+      if (!layers.has(id)) return;
       if (asked === id) asked = undefined;
-      const layers = new Map(state.layers);
-      layers.delete(id);
-      update({ layers });
+      const next = new Map(layers);
+      next.delete(id);
+      update(next);
     },
-    layers: () => state.layers,
-    origin: () => state.origin,
-    setOrigin: (origin) => {
-      if (!state.origin || !samePoint(state.origin, origin)) update({ origin });
-    },
+    layers: () => layers,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     dismissTop: () => {
-      const [id, top] = [...state.layers].at(-1) ?? [];
+      const [id, top] = [...layers].at(-1) ?? [];
       if (!top || id === asked) return false;
       asked = id;
       top.onDismiss();
@@ -113,6 +99,11 @@ export interface LayerWindowContext {
   readonly host: LayerHost;
   /** The window's box, where its layers are placed; unknown until measured. */
   readonly room: Box | undefined;
+  /**
+   * Where in the window the host's overlay lies, which its layers are placed
+   * from; unknown until measured.
+   */
+  readonly origin: Point | undefined;
 }
 
 const WindowContext = createContext<LayerWindowContext | null>(null);
@@ -142,7 +133,8 @@ export function LayerWindow({
   readonly children: ReactNode;
 }): JSX.Element {
   const overlay = useRef<ViewNode>(null);
-  const context = useMemo(() => ({ host, room }), [host, room]);
+  const [origin, setOrigin] = useState<Point>();
+  const context = useMemo(() => ({ host, room, origin }), [host, room, origin]);
   // Heard first, wherever the touch lands below, and taking nothing from it.
   const dismissOutside = ({ target }: GestureResponderEvent) => {
     const holds = (node: ViewNode | null) =>
@@ -162,7 +154,12 @@ export function LayerWindow({
           // Only its corner is read: Android lays an absolutely placed child of a
           // `display: contents` view out where the children end, with no height
           // (RN 0.83), so its layers are placed in the window, from its corner.
-          onLayout={() => overlay.current?.measureInWindow((x, y) => host.setOrigin({ x, y }))}
+          onLayout={() =>
+            overlay.current?.measureInWindow((x, y) => {
+              const now = { x, y };
+              setOrigin((was) => (was && samePoint(was, now) ? was : now));
+            })
+          }
         >
           <Layers host={host} />
         </View>

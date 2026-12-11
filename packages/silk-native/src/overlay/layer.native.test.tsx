@@ -322,7 +322,8 @@ test('low in the window it opens above, placed in the window wherever the host l
   expect(placed().top).toBe(`${above - host.y}px`);
 });
 
-test("in a dialog it is placed in the dialog's window, not the app's", async () => {
+/** A tooltip opened in a dialog, and the view around the dialog's window host laid out at `box`. */
+function tooltipInDialog(box: DOMRect) {
   setPrefersReducedMotion(true);
   render(
     <SilkProvider>
@@ -335,18 +336,22 @@ test("in a dialog it is placed in the dialog's window, not the app's", async () 
     </SilkProvider>,
   );
   tapOwn(screen.getByTestId('trigger'));
+  // It, the host's overlay, the tooltip's surface.
+  return (element: HTMLElement) =>
+    element.querySelector(':scope > * > * > * > [role="tooltip"]') ? box : undefined;
+}
+
+test("in a dialog it is placed in the dialog's window, not the app's", async () => {
   // A Modal's window shorter than the app's. Measured inside the Modal, its corner is (0, 0);
   // here it is 30px down only to check that the anchor is moved into the window's coordinates.
-  const dialogWindow = new DOMRect(0, 30, window.innerWidth, 150);
+  const dialogWindow = tooltipInDialog(new DOMRect(0, 30, window.innerWidth, 150));
   await laidOut(
     {
       trigger: new DOMRect(50, 80, 60, 20),
       host: new DOMRect(0, 30, window.innerWidth, 0),
       surface: new DOMRect(0, 0, 200, 100),
     },
-    // The view around the dialog's window host: it, the host's overlay, the tooltip's surface.
-    (element) =>
-      element.querySelector(':scope > * > * > * > [role="tooltip"]') ? dialogWindow : undefined,
+    dialogWindow,
   );
   // Fits neither side: below, the roomier, shrunk to the dialog's window.
   expect(placed().top).toBe(`${50 + 20 + 4}px`);
@@ -354,27 +359,12 @@ test("in a dialog it is placed in the dialog's window, not the app's", async () 
 });
 
 test("in a dialog it stays unplaced until the dialog's window is measured", async () => {
-  setPrefersReducedMotion(true);
-  render(
-    <SilkProvider>
-      <BaseDialog.Root open onOpenChange={() => {}}>
-        <BaseDialog.Content>
-          <BaseDialog.Title>Shipping</BaseDialog.Title>
-          <Row presses={[]} />
-        </BaseDialog.Content>
-      </BaseDialog.Root>
-    </SilkProvider>,
-  );
-  tapOwn(screen.getByTestId('trigger'));
+  const dialogWindow = tooltipInDialog(new DOMRect(0, 0, window.innerWidth, 150));
   const boxes = {
     trigger: new DOMRect(50, 50, 60, 20),
     host: new DOMRect(0, 0, window.innerWidth, 0),
     surface: new DOMRect(0, 0, 200, 100),
   };
-  const dialogWindow = (element: HTMLElement) =>
-    element.querySelector(':scope > * > * > * > [role="tooltip"]')
-      ? new DOMRect(0, 0, window.innerWidth, 150)
-      : undefined;
   // The dialog's window answers no measure yet; the rest is laid out.
   const { measureInWindow } = UIManager;
   UIManager.measureInWindow = (node, callback) => {

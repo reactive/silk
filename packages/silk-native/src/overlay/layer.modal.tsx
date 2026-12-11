@@ -6,7 +6,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useInText } from '../components/inText.js';
@@ -19,7 +18,6 @@ import { type FloatingLayerProps, withAnchor } from './layer.js';
 import {
   type Box,
   type PlaceOptions,
-  type Point,
   placedStyle,
   placeFloating,
   sameSize,
@@ -47,12 +45,11 @@ export function FloatingLayer({
   children,
   ...options
 }: FloatingLayerProps): null {
-  const { host, room } = useLayerWindow();
+  const { host } = useLayerWindow();
   const id = useId();
   const bridge = useSilkContextBridge();
   const [failure, setFailure] = useState<{ readonly error: unknown }>();
-  const origin = useSyncExternalStore(host.subscribe, host.origin);
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, origin, options);
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, options);
   useDismissOnTurn(onDismiss);
   const surface = useRef<ComponentRef<typeof View>>(null);
   const element = bridge(
@@ -109,17 +106,14 @@ export function CatchingLayer({
   );
 }
 
-/** A catching layer's surface, placed in the Modal's window from where the window's host lies, as a tooltip is. */
+/** A catching layer's surface, placed in the Modal's window as a tooltip is. */
 function CaughtSurface({
   anchor,
   anchorBox,
   children,
   ...options
 }: Omit<FloatingLayerProps, 'onDismiss'>): JSX.Element {
-  const { host, room } = useLayerWindow();
-  // Its sibling the host's overlay lies where it does (see `LayerWindow`).
-  const origin = useSyncExternalStore(host.subscribe, host.origin);
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, origin, options);
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, options);
   return (
     <View onLayout={onSurfaceLayout} style={style}>
       {children}
@@ -128,18 +122,18 @@ function CaughtSurface({
 }
 
 /**
- * Its place beside the anchor in `room` (a box in window coordinates), as
- * its surface's style, from `origin` (where the surface's own coordinates
- * start in the window). Its size before it was placed picks the side; its
- * size now (content loading in, or shrunk to the room) places it on that side.
+ * Its place beside the anchor in its window's room (a box in window
+ * coordinates), as its surface's style, from the window's `origin` (where the
+ * surface's own coordinates start, as its sibling the host's overlay's do).
+ * Its size before it was placed picks the side; its size now (content loading
+ * in, or shrunk to the room) places it on that side.
  */
 function usePlace(
   anchor: FloatingLayerProps['anchor'],
   given: Box | undefined,
-  room: Box | undefined,
-  origin: Point | undefined,
   options: PlaceOptions,
 ) {
+  const { room, origin } = useLayerWindow();
   // The anchor's box as measured, when it isn't given.
   const [measured, setMeasured] = useState<Box>();
   const inWindow = given ?? measured;
