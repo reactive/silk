@@ -259,20 +259,32 @@ test('back asks a kept-open layer again once another has opened over it and clos
   expect(asked).toEqual(['kept', 'kept']);
 });
 
+/** Which views are a layer's surface and its window host's overlay. */
+interface LayerParts {
+  readonly surface: (element: HTMLElement) => boolean;
+  readonly host: (element: HTMLElement) => boolean;
+}
+
+/** A tooltip's: its surface holds it, and the host's overlay holds its surface. */
+const tooltipParts: LayerParts = {
+  surface: (element) => !!element.querySelector(':scope > [role="tooltip"]'),
+  host: (element) => !!element.querySelector(':scope > * > [role="tooltip"]'),
+};
+
 /**
- * Lays views out as on a device, for a test of where a tooltip goes: the
- * trigger, the window host's overlay and the tooltip's surface at the boxes
+ * Lays views out as on a device, for a test of where a layer goes: the
+ * trigger, the window host's overlay and the layer's surface at the boxes
  * given, and `room`, where it returns one, for any other view.
  */
 async function laidOut(
   boxes: { readonly trigger: DOMRect; readonly host: DOMRect; readonly surface: DOMRect },
   room: (element: HTMLElement) => DOMRect | undefined = () => undefined,
+  { surface, host }: LayerParts = tooltipParts,
 ) {
-  const surface = (element: HTMLElement) => !!element.querySelector(':scope > [role="tooltip"]');
   const rect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     if (this.dataset.testid === 'trigger') return boxes.trigger;
-    if (this.querySelector(':scope > * > [role="tooltip"]')) return boxes.host;
+    if (host(this)) return boxes.host;
     return room(this) ?? rect.call(this);
   };
   // react-native-web's onLayout reads a view's size from these.
@@ -430,6 +442,46 @@ test("in a dialog it moves with its trigger as the dialog's window is laid out a
   // Laid out anew: the window is taller, and the trigger lower.
   await at(new DOMRect(0, 0, window.innerWidth, 300), new DOMRect(50, 100, 60, 20));
   expect(placed().top).toBe(`${100 + 20 + 4}px`);
+});
+
+test("a popover is placed in its Modal's window, from the window host's overlay", async () => {
+  function Menu() {
+    const anchor = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <Popover.Root open onOpenChange={() => {}} anchor={anchor}>
+        <View ref={anchor} testID="trigger" />
+        <Popover.Content>
+          <Text>Sort by date</Text>
+        </Popover.Content>
+      </Popover.Root>
+    );
+  }
+  render(
+    <SilkProvider>
+      <Menu />
+    </SilkProvider>,
+  );
+  // In the Modal's window: the press catcher, the surface, then the host's overlay.
+  const catcher = screen.getByRole('button', { name: 'Close' });
+  const surface = catcher.nextElementSibling as HTMLElement;
+  const popover: LayerParts = {
+    surface: (element) => element === surface,
+    host: (element) => element === catcher.parentElement!.lastElementChild,
+  };
+  await laidOut(
+    {
+      trigger: new DOMRect(50, 50, 60, 20),
+      // 10px down only to check that the surface is placed from it.
+      host: new DOMRect(0, 10, window.innerWidth, 0),
+      surface: new DOMRect(0, 0, 200, 100),
+    },
+    (element) =>
+      element === catcher.parentElement!.parentElement
+        ? new DOMRect(0, 0, window.innerWidth, 300)
+        : undefined,
+    popover,
+  );
+  expect(surface.style.top).toBe(`${50 + 20 + 4 - 10}px`);
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {
