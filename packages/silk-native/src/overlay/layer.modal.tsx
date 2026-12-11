@@ -137,14 +137,15 @@ function usePlace(
   // The anchor's box as measured, when it isn't given.
   const [measured, setMeasured] = useState<Box>();
   const inWindow = given ?? measured;
-  // Measured only while no box is given; a new given box needs no measuring.
+  // Measured only while no box is given; a new given box needs no measuring. Measured again
+  // as its window's box or the host's corner moves (the window laid out anew), which may move it.
   const measures = !given;
   useLayoutEffect(() => {
     if (!measures) return;
     return withAnchor(anchor, (view) =>
       view.measureInWindow((x, y, width, height) => setMeasured({ x, y, width, height })),
     );
-  }, [anchor, measures]);
+  }, [anchor, measures, room, origin]);
   const [natural, setNatural] = useState<Size>();
   const [size, setSize] = useState<Size>();
   const anchorBox = inWindow &&
@@ -165,6 +166,8 @@ function usePlace(
         : styles.unplaced,
     ],
     onSurfaceLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      // Empty while its content suspends: its size, and so its side, come once it shows.
+      if (!layout.width || !layout.height) return;
       const now = { width: layout.width, height: layout.height };
       setNatural((was) => was ?? now);
       setSize((was) => (was && sameSize(was, now) ? was : now));

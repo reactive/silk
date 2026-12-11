@@ -322,8 +322,8 @@ test('low in the window it opens above, placed in the window wherever the host l
   expect(placed().top).toBe(`${above - host.y}px`);
 });
 
-/** A tooltip opened in a dialog, and the view around the dialog's window host laid out at `box`. */
-function tooltipInDialog(box: DOMRect) {
+/** Opens a tooltip in a dialog. */
+function openTooltipInDialog() {
   setPrefersReducedMotion(true);
   render(
     <SilkProvider>
@@ -336,22 +336,27 @@ function tooltipInDialog(box: DOMRect) {
     </SilkProvider>,
   );
   tapOwn(screen.getByTestId('trigger'));
-  // It, the host's overlay, the tooltip's surface.
-  return (element: HTMLElement) =>
-    element.querySelector(':scope > * > * > * > [role="tooltip"]') ? box : undefined;
 }
+
+/**
+ * For `laidOut`: the dialog's window at `box`. It is the view around the
+ * window's host, which holds the host's overlay, which holds the surface.
+ */
+const dialogWindowAt = (box: DOMRect) => (element: HTMLElement) =>
+  element.querySelector(':scope > * > * > * > [role="tooltip"]') ? box : undefined;
 
 test("in a dialog it is placed in the dialog's window, not the app's", async () => {
   // A Modal's window shorter than the app's. Measured inside the Modal, its corner is (0, 0);
   // here it is 30px down only to check that the anchor is moved into the window's coordinates.
-  const dialogWindow = tooltipInDialog(new DOMRect(0, 30, window.innerWidth, 150));
+  openTooltipInDialog();
+  const dialogRoom = dialogWindowAt(new DOMRect(0, 30, window.innerWidth, 150));
   await laidOut(
     {
       trigger: new DOMRect(50, 80, 60, 20),
       host: new DOMRect(0, 30, window.innerWidth, 0),
       surface: new DOMRect(0, 0, 200, 100),
     },
-    dialogWindow,
+    dialogRoom,
   );
   // Fits neither side: below, the roomier, shrunk to the dialog's window.
   expect(placed().top).toBe(`${50 + 20 + 4}px`);
@@ -359,7 +364,8 @@ test("in a dialog it is placed in the dialog's window, not the app's", async () 
 });
 
 test("in a dialog it stays unplaced until the dialog's window is measured", async () => {
-  const dialogWindow = tooltipInDialog(new DOMRect(0, 0, window.innerWidth, 150));
+  openTooltipInDialog();
+  const dialogRoom = dialogWindowAt(new DOMRect(0, 0, window.innerWidth, 150));
   const boxes = {
     trigger: new DOMRect(50, 50, 60, 20),
     host: new DOMRect(0, 0, window.innerWidth, 0),
@@ -368,16 +374,29 @@ test("in a dialog it stays unplaced until the dialog's window is measured", asyn
   // The dialog's window answers no measure yet; the rest is laid out.
   const { measureInWindow } = UIManager;
   UIManager.measureInWindow = (node, callback) => {
-    if (!dialogWindow(node as unknown as HTMLElement)) measureInWindow(node, callback);
+    if (!dialogRoom(node as unknown as HTMLElement)) measureInWindow(node, callback);
   };
   try {
-    await laidOut(boxes, dialogWindow);
+    await laidOut(boxes, dialogRoom);
   } finally {
     UIManager.measureInWindow = measureInWindow;
   }
   expect(placed().top).toBe('');
-  await laidOut(boxes, dialogWindow);
+  await laidOut(boxes, dialogRoom);
   expect(placed().top).toBe(`${50 + 20 + 4}px`);
+});
+
+test("in a dialog it moves with its trigger as the dialog's window is laid out anew", async () => {
+  const surface = new DOMRect(0, 0, 200, 100);
+  const host = new DOMRect(0, 0, window.innerWidth, 0);
+  const at = (room: DOMRect, trigger: DOMRect) =>
+    laidOut({ trigger, host, surface }, dialogWindowAt(room));
+  openTooltipInDialog();
+  await at(new DOMRect(0, 0, window.innerWidth, 150), new DOMRect(50, 50, 60, 20));
+  expect(placed().top).toBe(`${50 + 20 + 4}px`);
+  // The window grows, and its centred panel, with the trigger, moves down.
+  await at(new DOMRect(0, 0, window.innerWidth, 300), new DOMRect(50, 100, 60, 20));
+  expect(placed().top).toBe(`${100 + 20 + 4}px`);
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {
