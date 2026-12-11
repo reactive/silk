@@ -335,12 +335,12 @@ test("in a dialog it is placed in the dialog's window, not the app's", async () 
     </SilkProvider>,
   );
   tapOwn(screen.getByTestId('trigger'));
-  // A dialog's window shorter than the app's, as under a status bar that isn't translucent.
-  const dialogWindow = new DOMRect(0, 0, window.innerWidth, 150);
+  // A Modal's window can start below the app's corner and be shorter than it.
+  const dialogWindow = new DOMRect(0, 30, window.innerWidth, 150);
   await laidOut(
     {
-      trigger: new DOMRect(50, 50, 60, 20),
-      host: new DOMRect(0, 0, window.innerWidth, 0),
+      trigger: new DOMRect(50, 80, 60, 20),
+      host: new DOMRect(0, 30, window.innerWidth, 0),
       surface: new DOMRect(0, 0, 200, 100),
     },
     // The view around the dialog's window host: it, the host's overlay, the tooltip's surface.

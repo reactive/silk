@@ -2,6 +2,7 @@ import { type ComponentRef, type JSX, useRef, useState } from 'react';
 import { Modal, type ModalProps, StyleSheet, View } from 'react-native';
 import { createWindowHost, LayerWindow } from './floatingHost.js';
 import { GestureRoot } from './GestureRoot.js';
+import { type Box, sameBox } from './place.js';
 
 /**
  * A `Modal` silk-native opens (a `Dialog`, a `Popover`), as a window of its
@@ -10,7 +11,9 @@ import { GestureRoot } from './GestureRoot.js';
  */
 export function WindowModal({ onRequestClose, children, ...props }: ModalProps): JSX.Element {
   const [host] = useState(createWindowHost);
-  const room = useRef<ComponentRef<typeof View>>(null);
+  const view = useRef<ComponentRef<typeof View>>(null);
+  // The Modal's window, which may not be the app's (under a status bar that isn't translucent).
+  const [room, setRoom] = useState<Box>();
   return (
     <Modal
       {...props}
@@ -19,18 +22,20 @@ export function WindowModal({ onRequestClose, children, ...props }: ModalProps):
       }}
     >
       <GestureRoot>
-        {/* The Modal's window, which may not be the app's (under a status bar that isn't translucent). */}
         <View
-          ref={room}
+          ref={view}
           collapsable={false}
           style={styles.fill}
           onLayout={() =>
-            room.current?.measureInWindow((x, y, width, height) =>
-              host.setRoom({ x, y, width, height }),
-            )
+            view.current?.measureInWindow((x, y, width, height) => {
+              const now = { x, y, width, height };
+              setRoom((was) => (was && sameBox(was, now) ? was : now));
+            })
           }
         >
-          <LayerWindow host={host}>{children}</LayerWindow>
+          <LayerWindow host={host} room={room}>
+            {children}
+          </LayerWindow>
         </View>
       </GestureRoot>
     </Modal>

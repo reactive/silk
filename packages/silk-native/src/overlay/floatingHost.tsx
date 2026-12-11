@@ -9,6 +9,7 @@ import {
   Suspense,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -17,11 +18,12 @@ import {
   BackHandler,
   type GestureResponderEvent,
   StyleSheet,
+  useWindowDimensions,
   View,
   type ViewProps,
 } from 'react-native';
 import { FLOATING_Z_INDEX } from './layer.js';
-import { type Box, type Point, sameBox, samePoint } from './place.js';
+import { type Box, type Point, samePoint } from './place.js';
 
 type ViewNode = ComponentRef<typeof View>;
 /** A view's node, or a touch's target, in React Native's new architecture: it has the DOM's `contains`. */
@@ -38,16 +40,13 @@ export interface HostedLayer {
 }
 
 /**
- * The layers a window's host draws, in the order they opened, where in the
- * window the host's corner is, which they are placed from, and the room
- * they are placed in.
+ * The layers a window's host draws, in the order they opened, and where in
+ * the window the host's corner is, which they are placed from.
  */
 export interface LayerHost {
   readonly show: (id: string, layer: HostedLayer) => void;
   readonly hide: (id: string) => void;
   readonly origin: () => Point | undefined;
-  /** The window's box, where measured; else the app's window. */
-  readonly room: () => Box | undefined;
   readonly subscribe: (listener: () => void) => () => void;
 }
 
@@ -55,7 +54,6 @@ export interface LayerHost {
 export interface WindowHost extends LayerHost {
   readonly layers: () => ReadonlyMap<string, HostedLayer>;
   readonly setOrigin: (origin: Point) => void;
-  readonly setRoom: (room: Box) => void;
   /**
    * Asks the layer opened last to close, as back does. False when none is
    * open, or when the one asked last time is still open (its owner keeps it
@@ -67,11 +65,10 @@ export interface WindowHost extends LayerHost {
 interface HostState {
   readonly layers: ReadonlyMap<string, HostedLayer>;
   readonly origin: Point | undefined;
-  readonly room: Box | undefined;
 }
 
 export function createWindowHost(): WindowHost {
-  let state: HostState = { layers: new Map(), origin: undefined, room: undefined };
+  let state: HostState = { layers: new Map(), origin: undefined };
   // The layer back asked to close last: if its owner keeps it open, the next back goes on.
   let asked: string | undefined;
   const listeners = new Set<() => void>();
@@ -97,10 +94,6 @@ export function createWindowHost(): WindowHost {
     setOrigin: (origin) => {
       if (!state.origin || !samePoint(state.origin, origin)) update({ origin });
     },
-    room: () => state.room,
-    setRoom: (room) => {
-      if (!state.room || !sameBox(state.room, room)) update({ room });
-    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -115,14 +108,21 @@ export function createWindowHost(): WindowHost {
   };
 }
 
-const HostContext = createContext<LayerHost | null>(null);
+/** A window, as the layers opened in it see it. */
+export interface LayerWindowContext {
+  readonly host: LayerHost;
+  /** The window's box, where its layers are placed; unknown until measured. */
+  readonly room: Box | undefined;
+}
 
-/** The host of the window the layers opened here draw in. */
-export function useLayerHost(): LayerHost {
-  const host = useContext(HostContext);
+const HostContext = createContext<LayerWindowContext | null>(null);
+
+/** The window the layers opened here draw in. */
+export function useLayerWindow(): LayerWindowContext {
+  const context = useContext(HostContext);
   // Every silk component renders inside a ThemeProvider, whose outermost one renders the root's.
-  if (!host) throw new Error('A floating layer must be inside ThemeProvider');
-  return host;
+  if (!context) throw new Error('A floating layer must be inside ThemeProvider');
+  return context;
 }
 
 /**
@@ -134,12 +134,15 @@ export function useLayerHost(): LayerHost {
  */
 export function LayerWindow({
   host,
+  room,
   children,
 }: {
   readonly host: WindowHost;
+  readonly room: Box | undefined;
   readonly children: ReactNode;
 }): JSX.Element {
   const overlay = useRef<ViewNode>(null);
+  const context = useMemo(() => ({ host, room }), [host, room]);
   // Heard first, wherever the touch lands below, and taking nothing from it.
   const dismissOutside = ({ target }: GestureResponderEvent) => {
     const holds = (node: ViewNode | null) =>
@@ -149,7 +152,7 @@ export function LayerWindow({
     }
   };
   return (
-    <HostContext.Provider value={host}>
+    <HostContext.Provider value={context}>
       <View style={styles.contents} {...({ onTouchStartCapture: dismissOutside } as ViewProps)}>
         {children}
         <View
@@ -179,13 +182,20 @@ export function FloatingRoot({ children }: { readonly children: ReactNode }): JS
 
 function RootWindow({ children }: { readonly children: ReactNode }): JSX.Element {
   const [host] = useState(createWindowHost);
+  // The app's window, which window coordinates start at.
+  const { width, height } = useWindowDimensions();
+  const room = useMemo(() => ({ x: 0, y: 0, width, height }), [width, height]);
   const open = useSyncExternalStore(host.subscribe, () => host.layers().size > 0);
   useEffect(() => {
     if (!open) return;
     const listening = BackHandler.addEventListener('hardwareBackPress', host.dismissTop);
     return () => listening.remove();
   }, [host, open]);
-  return <LayerWindow host={host}>{children}</LayerWindow>;
+  return (
+    <LayerWindow host={host} room={room}>
+      {children}
+    </LayerWindow>
+  );
 }
 
 /** The host's layers, re-rendered alone as they change, not the app around them. */
