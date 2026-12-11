@@ -21,7 +21,7 @@ import {
   type ViewProps,
 } from 'react-native';
 import { FLOATING_Z_INDEX } from './layer.js';
-import { type Box, sameBox } from './place.js';
+import { type Point, samePoint } from './place.js';
 
 type ViewNode = ComponentRef<typeof View>;
 /** A view's node, or a touch's target, in React Native's new architecture: it has the DOM's `contains`. */
@@ -38,20 +38,20 @@ export interface HostedLayer {
 }
 
 /**
- * The layers a window's host draws, in the order they opened, and the host's
- * box in the window, which they are placed in.
+ * The layers a window's host draws, in the order they opened, and where in
+ * the window the host's corner is, which they are placed from.
  */
 export interface LayerHost {
   readonly show: (id: string, layer: HostedLayer) => void;
   readonly hide: (id: string) => void;
-  readonly frame: () => Box | undefined;
+  readonly origin: () => Point | undefined;
   readonly subscribe: (listener: () => void) => () => void;
 }
 
 /** A host, and what only its window uses. */
 export interface WindowHost extends LayerHost {
   readonly layers: () => ReadonlyMap<string, HostedLayer>;
-  readonly setFrame: (frame: Box) => void;
+  readonly setOrigin: (origin: Point) => void;
   /**
    * Asks the layer opened last to close, as back does. False when none is
    * open, or when the one asked last time is still open (its owner keeps it
@@ -62,11 +62,11 @@ export interface WindowHost extends LayerHost {
 
 interface HostState {
   readonly layers: ReadonlyMap<string, HostedLayer>;
-  readonly frame: Box | undefined;
+  readonly origin: Point | undefined;
 }
 
 export function createWindowHost(): WindowHost {
-  let state: HostState = { layers: new Map(), frame: undefined };
+  let state: HostState = { layers: new Map(), origin: undefined };
   // The layer back asked to close last: if its owner keeps it open, the next back goes on.
   let asked: string | undefined;
   const listeners = new Set<() => void>();
@@ -88,9 +88,9 @@ export function createWindowHost(): WindowHost {
       update({ layers });
     },
     layers: () => state.layers,
-    frame: () => state.frame,
-    setFrame: (frame) => {
-      if (!state.frame || !sameBox(state.frame, frame)) update({ frame });
+    origin: () => state.origin,
+    setOrigin: (origin) => {
+      if (!state.origin || !samePoint(state.origin, origin)) update({ origin });
     },
     subscribe: (listener) => {
       listeners.add(listener);
@@ -147,11 +147,10 @@ export function LayerWindow({
           ref={overlay}
           pointerEvents="box-none"
           style={styles.overlay}
-          onLayout={() =>
-            overlay.current?.measureInWindow((x, y, width, height) =>
-              host.setFrame({ x, y, width, height }),
-            )
-          }
+          // Only its corner is read: Android lays an absolutely placed child of a
+          // `display: contents` view out where the children end, with no height
+          // (RN 0.83), so its layers are placed in the window, from its corner.
+          onLayout={() => overlay.current?.measureInWindow((x, y) => host.setOrigin({ x, y }))}
         >
           <Layers host={host} />
         </View>

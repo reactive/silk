@@ -19,6 +19,7 @@ import { type FloatingLayerProps, withAnchor } from './layer.js';
 import {
   type Box,
   type PlaceOptions,
+  type Point,
   placedStyle,
   placeFloating,
   sameBox,
@@ -27,8 +28,8 @@ import {
 } from './place.js';
 
 /**
- * The native floating layer (`Tooltip`), placed beside its anchor and drawn
- * in its window's host (`floatingHost.tsx`), where it opened in the order of
+ * The native floating layer (`Tooltip`), placed beside its anchor inside the
+ * window and drawn in its window's host (`floatingHost.tsx`), where it opened in the order of
  * the window's layers: a touch outside it and its anchor closes it and goes
  * on to what it landed on. It closes on Android's back, and as the device
  * turns, which moves the anchor.
@@ -51,8 +52,10 @@ export function FloatingLayer({
   const id = useId();
   const bridge = useSilkContextBridge();
   const [failure, setFailure] = useState<{ readonly error: unknown }>();
-  const frame = useSyncExternalStore(host.subscribe, host.frame);
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, frame, options);
+  const origin = useSyncExternalStore(host.subscribe, host.origin);
+  const { width, height } = useWindowDimensions();
+  const window = { x: 0, y: 0, width, height };
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, window, origin, options);
   useDismissOnTurn(onDismiss);
   const surface = useRef<ComponentRef<typeof View>>(null);
   const element = bridge(
@@ -85,7 +88,7 @@ export function CatchingLayer({
   // measureInWindow's coordinates do (under the status bar unless the app is
   // edge-to-edge, which then lays the Modal out from the screen's top too).
   const [room, setRoom] = useState<Box>();
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, options);
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, room, options);
   useDismissOnTurn(onDismiss);
   const layer = (
     <WindowModal transparent visible onRequestClose={onDismiss}>
@@ -119,13 +122,15 @@ export function CatchingLayer({
 
 /**
  * Its place beside the anchor in `room` (a box in window coordinates), as
- * its surface's style. Its size before it was placed picks the side; its
+ * its surface's style, from `origin` (where the surface's own coordinates
+ * start in the window). Its size before it was placed picks the side; its
  * size now (content loading in, or shrunk to the room) places it on that side.
  */
 function usePlace(
   anchor: FloatingLayerProps['anchor'],
   given: Box | undefined,
   room: Box | undefined,
+  origin: Point | undefined,
   options: PlaceOptions,
 ) {
   // The anchor's box as measured, when it isn't given.
@@ -145,9 +150,19 @@ function usePlace(
     room && { ...inWindow, x: inWindow.x - room.x, y: inWindow.y - room.y };
   const side =
     room && anchorBox && natural && placeFloating(anchorBox, natural, room, options).side;
-  const place = side && size && placeFloating(anchorBox, size, room, { ...options, side });
+  const place =
+    origin && side && size && placeFloating(anchorBox, size, room, { ...options, side });
   return {
-    style: [styles.layer, place ? placedStyle(place) : styles.unplaced],
+    style: [
+      styles.layer,
+      place
+        ? placedStyle({
+            ...place,
+            left: place.left + room.x - origin.x,
+            top: place.top + room.y - origin.y,
+          })
+        : styles.unplaced,
+    ],
     onSurfaceLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
       const now = { width: layout.width, height: layout.height };
       setNatural((was) => was ?? now);

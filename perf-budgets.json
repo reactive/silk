@@ -65,7 +65,7 @@
     }
   },
   "measured": {
-    "generatedAt": "2026-12-11T22:01:05.416Z",
+    "generatedAt": "2026-12-11T22:36:08.892Z",
     "sharedBaselineGzip": 3636,
     "css": {
       "raw": 110835,
@@ -279,8 +279,8 @@
         "gzip": 8486
       },
       "Tooltip": {
-        "raw": 34910,
-        "gzip": 11782
+        "raw": 34939,
+        "gzip": 11804
       },
       "Pager": {
         "raw": 10223,
@@ -292,7 +292,7 @@
       }
     },
     "ssr": {
-      "medianMs": 1.228
+      "medianMs": 1.673
     }
   }
 }

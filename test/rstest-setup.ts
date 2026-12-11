@@ -5,10 +5,34 @@ import { cleanup } from '@testing-library/react';
  * Shared jsdom polyfills and test lifecycle for package and docs tests.
  * Radix Slider (and similar) require ResizeObserver.
  */
+const resizeObservers = new Set<ResizeObserverStub>();
+
 class ResizeObserverStub {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
+  readonly observed = new Set<Element>();
+  constructor(readonly callback: ResizeObserverCallback) {
+    resizeObservers.add(this);
+  }
+  observe(target: Element): void {
+    this.observed.add(target);
+  }
+  unobserve(target: Element): void {
+    this.observed.delete(target);
+  }
+  disconnect(): void {
+    this.observed.clear();
+  }
+}
+
+/**
+ * Reports every observed element as resized, as a browser would after
+ * layout, for a test that stands in sizes with `getBoundingClientRect`
+ * (react-native-web's `onLayout` listens this way).
+ */
+export function resizeObserved(): void {
+  for (const observer of resizeObservers) {
+    const entries = [...observer.observed].map((target) => ({ target }) as ResizeObserverEntry);
+    if (entries.length) observer.callback(entries, observer as unknown as ResizeObserver);
+  }
 }
 
 if (typeof globalThis.ResizeObserver === 'undefined') {

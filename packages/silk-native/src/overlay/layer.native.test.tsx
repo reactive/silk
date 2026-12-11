@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Component, type ComponentRef, type JSX, type ReactNode, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { setPrefersReducedMotion } from '../../../../test/rstest-setup';
+import { resizeObserved, setPrefersReducedMotion } from '../../../../test/rstest-setup';
 import * as host from '../web/host.js' with { rstest: 'importActual' };
 
 // Native's layers and its trigger, drawn through react-native-web: the layer
@@ -257,6 +257,51 @@ test('back asks a kept-open layer again once another has opened over it and clos
   windowHost.hide('over');
   expect(windowHost.dismissTop()).toBe(true);
   expect(asked).toEqual(['kept', 'kept']);
+});
+
+test('low in the window it opens above, placed in the window wherever the host lies', async () => {
+  // As Android lays the host out: an empty box where the app's views end.
+  const host = new DOMRect(0, window.innerHeight, window.innerWidth, 0);
+  const surface = (element: HTMLElement) => !!element.querySelector(':scope > [role="tooltip"]');
+  const rect = HTMLElement.prototype.getBoundingClientRect;
+  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    if (this.dataset.testid === 'trigger') return new DOMRect(50, window.innerHeight - 60, 60, 20);
+    if (this.querySelector(':scope > * > [role="tooltip"]')) return host;
+    return rect.call(this);
+  };
+  // react-native-web's onLayout reads a view's size from these.
+  const sizes = { offsetWidth: 200, offsetHeight: 100 };
+  const jsdomSizes = Object.keys(sizes).map(
+    (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)!] as const,
+  );
+  for (const [name, value] of Object.entries(sizes)) {
+    Object.defineProperty(HTMLElement.prototype, name, {
+      configurable: true,
+      get(this: HTMLElement) {
+        return surface(this) ? value : 0;
+      },
+    });
+  }
+  try {
+    render(
+      <SilkProvider>
+        <Row presses={[]} />
+      </SilkProvider>,
+    );
+    tapOwn(screen.getByTestId('trigger'));
+    for (let laidOut = 0; laidOut < 3; laidOut++) {
+      await act(async () => {
+        resizeObserved();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    // Above the trigger, by the offset, in the host's own coordinates.
+    const above = window.innerHeight - 60 - 4 - 100;
+    expect(tip()!.parentElement!.style.top).toBe(`${above - host.y}px`);
+  } finally {
+    HTMLElement.prototype.getBoundingClientRect = rect;
+    for (const [name, size] of jsdomSizes) Object.defineProperty(HTMLElement.prototype, name, size);
+  }
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {
