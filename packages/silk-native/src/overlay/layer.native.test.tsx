@@ -2,7 +2,7 @@ import { createTheme } from '@reactive/silk-core';
 import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Component, type ComponentRef, type JSX, type ReactNode, useRef, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, UIManager, View } from 'react-native';
 import { resizeObserved, setPrefersReducedMotion } from '../../../../test/rstest-setup';
 import * as host from '../web/host.js' with { rstest: 'importActual' };
 
@@ -335,7 +335,8 @@ test("in a dialog it is placed in the dialog's window, not the app's", async () 
     </SilkProvider>,
   );
   tapOwn(screen.getByTestId('trigger'));
-  // A Modal's window can start below the app's corner and be shorter than it.
+  // A Modal's window shorter than the app's. Measured inside the Modal, its corner is (0, 0);
+  // here it is 30px down only to check that the anchor is moved into the window's coordinates.
   const dialogWindow = new DOMRect(0, 30, window.innerWidth, 150);
   await laidOut(
     {
@@ -350,6 +351,43 @@ test("in a dialog it is placed in the dialog's window, not the app's", async () 
   // Fits neither side: below, the roomier, shrunk to the dialog's window.
   expect(placed().top).toBe(`${50 + 20 + 4}px`);
   expect(placed().maxHeight).toBe(`${150 - (50 + 20) - 4 - 8}px`);
+});
+
+test("in a dialog it stays unplaced until the dialog's window is measured", async () => {
+  setPrefersReducedMotion(true);
+  render(
+    <SilkProvider>
+      <BaseDialog.Root open onOpenChange={() => {}}>
+        <BaseDialog.Content>
+          <BaseDialog.Title>Shipping</BaseDialog.Title>
+          <Row presses={[]} />
+        </BaseDialog.Content>
+      </BaseDialog.Root>
+    </SilkProvider>,
+  );
+  tapOwn(screen.getByTestId('trigger'));
+  const boxes = {
+    trigger: new DOMRect(50, 50, 60, 20),
+    host: new DOMRect(0, 0, window.innerWidth, 0),
+    surface: new DOMRect(0, 0, 200, 100),
+  };
+  const dialogWindow = (element: HTMLElement) =>
+    element.querySelector(':scope > * > * > * > [role="tooltip"]')
+      ? new DOMRect(0, 0, window.innerWidth, 150)
+      : undefined;
+  // The dialog's window answers no measure yet; the rest is laid out.
+  const { measureInWindow } = UIManager;
+  UIManager.measureInWindow = (node, callback) => {
+    if (!dialogWindow(node as unknown as HTMLElement)) measureInWindow(node, callback);
+  };
+  try {
+    await laidOut(boxes, dialogWindow);
+  } finally {
+    UIManager.measureInWindow = measureInWindow;
+  }
+  expect(placed().top).toBe('');
+  await laidOut(boxes, dialogWindow);
+  expect(placed().top).toBe(`${50 + 20 + 4}px`);
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {

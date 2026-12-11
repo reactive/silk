@@ -115,11 +115,11 @@ export interface LayerWindowContext {
   readonly room: Box | undefined;
 }
 
-const HostContext = createContext<LayerWindowContext | null>(null);
+const WindowContext = createContext<LayerWindowContext | null>(null);
 
 /** The window the layers opened here draw in. */
 export function useLayerWindow(): LayerWindowContext {
-  const context = useContext(HostContext);
+  const context = useContext(WindowContext);
   // Every silk component renders inside a ThemeProvider, whose outermost one renders the root's.
   if (!context) throw new Error('A floating layer must be inside ThemeProvider');
   return context;
@@ -152,7 +152,7 @@ export function LayerWindow({
     }
   };
   return (
-    <HostContext.Provider value={context}>
+    <WindowContext.Provider value={context}>
       <View style={styles.contents} {...({ onTouchStartCapture: dismissOutside } as ViewProps)}>
         {children}
         <View
@@ -167,7 +167,7 @@ export function LayerWindow({
           <Layers host={host} />
         </View>
       </View>
-    </HostContext.Provider>
+    </WindowContext.Provider>
   );
 }
 
@@ -177,7 +177,7 @@ export function LayerWindow({
  * before navigation, which listened earlier.
  */
 export function FloatingRoot({ children }: { readonly children: ReactNode }): JSX.Element {
-  return useContext(HostContext) ? <>{children}</> : <RootWindow>{children}</RootWindow>;
+  return useContext(WindowContext) ? <>{children}</> : <RootWindow>{children}</RootWindow>;
 }
 
 function RootWindow({ children }: { readonly children: ReactNode }): JSX.Element {

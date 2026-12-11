@@ -12,7 +12,8 @@ import { type Box, sameBox } from './place.js';
 export function WindowModal({ onRequestClose, children, ...props }: ModalProps): JSX.Element {
   const [host] = useState(createWindowHost);
   const view = useRef<ComponentRef<typeof View>>(null);
-  // The Modal's window, which may not be the app's (under a status bar that isn't translucent).
+  // The Modal's window, which can be smaller than the app's (under a status bar that isn't
+  // translucent); what is inside it measures from its corner.
   const [room, setRoom] = useState<Box>();
   return (
     <Modal

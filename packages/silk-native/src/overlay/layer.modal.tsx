@@ -93,7 +93,7 @@ export function CatchingLayer({
         onPointerUp={stopPropagation}
         style={StyleSheet.absoluteFill}
       />
-      <CaughtSurface anchor={anchor} anchorBox={anchorBox} options={options}>
+      <CaughtSurface anchor={anchor} anchorBox={anchorBox} {...options}>
         {children}
       </CaughtSurface>
     </WindowModal>
@@ -109,17 +109,17 @@ export function CatchingLayer({
   );
 }
 
-/** A catching layer's surface, placed in the Modal's window, where its coordinates also start. */
+/** A catching layer's surface, placed in the Modal's window from where the window's host lies, as a tooltip is. */
 function CaughtSurface({
   anchor,
   anchorBox,
-  options,
   children,
-}: Pick<FloatingLayerProps, 'anchor' | 'anchorBox' | 'children'> & {
-  readonly options: PlaceOptions;
-}): JSX.Element {
-  const { room } = useLayerWindow();
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, room, options);
+  ...options
+}: Omit<FloatingLayerProps, 'onDismiss'>): JSX.Element {
+  const { host, room } = useLayerWindow();
+  // Its sibling the host's overlay lies where it does (see `LayerWindow`).
+  const origin = useSyncExternalStore(host.subscribe, host.origin);
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, origin, options);
   return (
     <View onLayout={onSurfaceLayout} style={style}>
       {children}
