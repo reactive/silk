@@ -65,6 +65,18 @@ const tapOwn = (element: HTMLElement) => tap(element, { click: false });
 
 const tip = () => screen.queryByRole('tooltip');
 
+function SortMenu(props: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+  const anchor = useRef<ComponentRef<typeof View>>(null);
+  return (
+    <Popover.Root {...props} anchor={anchor}>
+      <View ref={anchor} testID="trigger" />
+      <Popover.Content>
+        <Text>Sort by date</Text>
+      </Popover.Content>
+    </Popover.Root>
+  );
+}
+
 /** A pressable row with a tooltip on a number in it. */
 function Row({ presses }: { readonly presses: number[] }) {
   return (
@@ -129,15 +141,7 @@ test('a popover still takes the tap outside it, which only closes it', () => {
   const presses: number[] = [];
   function Menu() {
     const [open, setOpen] = useState(true);
-    const anchor = useRef<ComponentRef<typeof View>>(null);
-    return (
-      <Popover.Root open={open} onOpenChange={setOpen} anchor={anchor}>
-        <View ref={anchor} />
-        <Popover.Content>
-          <Text>Sort by date</Text>
-        </Popover.Content>
-      </Popover.Root>
-    );
+    return <SortMenu open={open} onOpenChange={setOpen} />;
   }
   render(
     <SilkProvider>
@@ -445,20 +449,9 @@ test("in a dialog it moves with its trigger as the dialog's window is laid out a
 });
 
 test("a popover is placed in its Modal's window, from the window host's overlay", async () => {
-  function Menu() {
-    const anchor = useRef<ComponentRef<typeof View>>(null);
-    return (
-      <Popover.Root open onOpenChange={() => {}} anchor={anchor}>
-        <View ref={anchor} testID="trigger" />
-        <Popover.Content>
-          <Text>Sort by date</Text>
-        </Popover.Content>
-      </Popover.Root>
-    );
-  }
   render(
     <SilkProvider>
-      <Menu />
+      <SortMenu open onOpenChange={() => {}} />
     </SilkProvider>,
   );
   // In the Modal's window: the press catcher, the surface, then the host's overlay.
@@ -470,9 +463,9 @@ test("a popover is placed in its Modal's window, from the window host's overlay"
   };
   await laidOut(
     {
-      trigger: new DOMRect(50, 50, 60, 20),
-      // 10px down only to check that the surface is placed from it.
-      host: new DOMRect(0, 10, window.innerWidth, 0),
+      trigger: new DOMRect(250, 50, 60, 20),
+      // 7px right and 10px down only to check that the surface is placed from it.
+      host: new DOMRect(7, 10, window.innerWidth, 0),
       surface: new DOMRect(0, 0, 200, 100),
     },
     (element) =>
@@ -482,6 +475,8 @@ test("a popover is placed in its Modal's window, from the window host's overlay"
     popover,
   );
   expect(surface.style.top).toBe(`${50 + 20 + 4 - 10}px`);
+  // Centered under the trigger: 250 + 60 / 2 - 200 / 2.
+  expect(surface.style.left).toBe(`${180 - 7}px`);
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {
