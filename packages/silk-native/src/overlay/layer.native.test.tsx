@@ -239,6 +239,26 @@ test('back closes a tooltip its owner keeps open once, then goes on to the dialo
   expect(closes).toEqual([1]);
 });
 
+test('back asks a kept-open layer again once another has opened over it and closed', async () => {
+  const { createWindowHost } = await import('./floatingHost.js');
+  const windowHost = createWindowHost();
+  const asked: string[] = [];
+  const layer = (id: string) => ({
+    element: null,
+    anchor: { current: null },
+    surface: { current: null },
+    onDismiss: () => asked.push(id),
+  });
+  windowHost.show('kept', layer('kept'));
+  expect(windowHost.dismissTop()).toBe(true);
+  expect(windowHost.dismissTop()).toBe(false);
+  // Another opens over it and closes, by a tap, without back.
+  windowHost.show('over', layer('over'));
+  windowHost.hide('over');
+  expect(windowHost.dismissTop()).toBe(true);
+  expect(asked).toEqual(['kept', 'kept']);
+});
+
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {
   render(
     <ThemeProvider>

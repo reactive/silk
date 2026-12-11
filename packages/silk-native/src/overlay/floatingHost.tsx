@@ -74,7 +74,11 @@ export function createWindowHost(): WindowHost {
     for (const listener of listeners) listener();
   };
   return {
-    show: (id, layer) => update({ layers: new Map(state.layers).set(id, layer) }),
+    show: (id, layer) => {
+      // A layer opening over the one asked makes that one new to back again once it resurfaces.
+      if (!state.layers.has(id)) asked = undefined;
+      update({ layers: new Map(state.layers).set(id, layer) });
+    },
     hide: (id) => {
       if (!state.layers.has(id)) return;
       if (asked === id) asked = undefined;
@@ -115,7 +119,8 @@ export function useLayerHost(): LayerHost {
  * Where the non-modal layers inside a window draw, over `children`. It takes
  * no room (`display: contents`) and no touches. A touch that starts outside
  * a layer and its trigger closes the layer and goes on to what it landed on,
- * as Material's tooltips do.
+ * as Material's tooltips do. The root's may draw outside the app's gesture
+ * root, so what it hosts (a tooltip's text) takes touches by the responder only.
  */
 export function LayerWindow({
   host,
