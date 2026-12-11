@@ -84,7 +84,9 @@ export interface WebClickEvent {
   readonly altKey?: boolean;
 }
 
-const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
+/** Ends an event where it is, so nothing around it hears it. */
+export const stopPropagation = (event: { stopPropagation(): void }): void =>
+  event.stopPropagation();
 
 /**
  * On the web, react-native-web presses a pressable on the click, which
@@ -120,10 +122,10 @@ const PRESS_KEYS: ReadonlySet<string> = new Set(['Enter', ' ', 'Spacebar']);
  * around its owner, such as the list row that opened it.
  */
 export const PRESSES_STAY_INSIDE:
-  | { readonly onClick: typeof stop; readonly onKeyDown: (event: PressKeyEvent) => void }
+  | { readonly onClick: typeof stopPropagation; readonly onKeyDown: (event: PressKeyEvent) => void }
   | undefined = WEB
   ? {
-      onClick: stop,
+      onClick: stopPropagation,
       onKeyDown: (event) => {
         if (PRESS_KEYS.has(event.nativeEvent.key)) event.stopPropagation();
       },

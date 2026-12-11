@@ -346,7 +346,7 @@ test('a press on a part inside that takes no focus keeps it open, however long i
   }
 });
 
-test("a mouse's press on the tooltip keeps it open as focus leaves the trigger", () => {
+test('a press on the tooltip keeps it open as focus leaves the trigger, until its click', () => {
   render(
     <SilkProvider>
       <Tooltip.Root>
@@ -365,6 +365,13 @@ test("a mouse's press on the tooltip keeps it open as focus leaves the trigger",
   act(() => go.blur());
   click(tip()!);
   expect(tip()).not.toBeNull();
+  // A tap's mousedown does the same as the finger lifts; its click then closes it.
+  act(() => go.focus());
+  tap(tip()!);
+  act(() => go.blur());
+  expect(tip()).not.toBeNull();
+  fireEvent.click(tip()!);
+  expect(tip()).toBeNull();
 });
 
 test('a controlled owner that keeps it open is asked again on the next close', () => {

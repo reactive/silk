@@ -8,6 +8,7 @@ import {
 import { Modal, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useInText } from '../components/inText.js';
 import { Pressable } from '../components/Pressable.js';
+import { stopPropagation } from '../web/host.js';
 import { GestureRoot } from './GestureRoot.js';
 import { type FloatingLayerProps, withAnchor } from './layer.js';
 import { type Box, placedStyle, placeFloating, type Size } from './place.js';
@@ -69,8 +70,8 @@ export function FloatingLayer({
           accessibilityRole="button"
           focusRing={false}
           onPress={onDismiss}
-          onPointerDown={endHere}
-          onPointerUp={endHere}
+          onPointerDown={stopPropagation}
+          onPointerUp={stopPropagation}
           onLayout={({ nativeEvent: { layout } }) =>
             setRoom((was) =>
               was?.width === layout.width && was.height === layout.height
@@ -105,11 +106,6 @@ export function FloatingLayer({
   ) : (
     layer
   );
-}
-
-/** Ends a pointer event where it is, so the views under the layer don't see it. */
-function endHere(event: { stopPropagation: () => void }): void {
-  event.stopPropagation();
 }
 
 const styles = StyleSheet.create({

@@ -232,22 +232,24 @@ export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | Trigge
 
 /**
  * Whether a click came from a mouse, which on the web opens and keeps a
- * tooltip by resting on it, rather than from a tap: `pressed` on pointerdown,
- * `clickedByMouse` once per click, which forgets the press as it answers. A
- * click with no main-button press before it (assistive tech, and any on
- * native) is a tap's.
+ * tooltip by resting on it, rather than from a tap: `pressed` on pointerdown
+ * answers whether it was a main-button press; `clickedByMouse`, once per
+ * click, forgets the press as it answers. A click with no main-button press
+ * before it (assistive tech, and any on native) is a tap's.
  */
 function useClickPointer() {
-  const type = useRef<string>(undefined);
+  const mouse = useRef(false);
   return useMemo(
     () => ({
-      pressed: (event: { nativeEvent: { pointerType: string; button: number } }) => {
-        type.current = event.nativeEvent.button === 0 ? event.nativeEvent.pointerType : undefined;
+      pressed: ({ nativeEvent }: { nativeEvent: { pointerType: string; button: number } }) => {
+        const main = nativeEvent.button === 0;
+        mouse.current = main && nativeEvent.pointerType === 'mouse';
+        return main;
       },
       clickedByMouse: () => {
-        const mouse = type.current === 'mouse';
-        type.current = undefined;
-        return mouse;
+        const clicked = mouse.current;
+        mouse.current = false;
+        return clicked;
       },
     }),
     [],
@@ -349,8 +351,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         },
         // The main button's press, which ends with a click.
         onPointerDown: (event) => {
-          clicks.pressed(event);
-          if (event.nativeEvent.button === 0) pressStarted();
+          if (clicks.pressed(event)) pressStarted();
         },
         // A tap opened the tooltip and presses nothing around it. A mouse, which
         // opens it by resting, clicks what is around it, as on any text there.
@@ -443,14 +444,10 @@ function TooltipContent({
         onPointerLeave: (event) => {
           if (event.nativeEvent.pointerType === 'mouse') closeAfterGrace();
         },
+        // Its mousedown (a tap's comes as the finger lifts) can take focus
+        // off the trigger to nothing: the press holds it open until its click.
         onPointerDown: (event) => {
-          clicks.pressed(event);
-          // A mouse's mousedown can take focus off the trigger to nothing; the
-          // press holds it open until its click. A touch's mousedown comes after
-          // the finger lifts, with its click, so a tap needs no hold.
-          if (event.nativeEvent.pointerType === 'mouse' && event.nativeEvent.button === 0) {
-            pressStarted();
-          }
+          if (clicks.pressed(event)) pressStarted();
         },
         // A tap closes it once its click has landed here, so the click presses
         // nothing that was under it.
