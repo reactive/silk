@@ -49,9 +49,10 @@ const LEAVE_GRACE_MS = 100;
 const DELAY_MS = 700;
 /**
  * What ends a press on the trigger, wherever on the page: its click (on what
- * holds both where it went down and where it came up), or no click at all.
+ * holds both where it went down and where it came up), no click at all, or,
+ * after one that ended with no word (a swipe), the next press.
  */
-const PRESS_ENDS = ['click', 'contextmenu', 'pointercancel'] as const;
+const PRESS_ENDS = ['click', 'contextmenu', 'pointercancel', 'pointerdown'] as const;
 
 interface TooltipContextValue {
   readonly open: boolean;
@@ -232,24 +233,25 @@ export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | Trigge
 }
 
 /**
- * Whether a click came from a mouse, which on the web opens and keeps a
- * tooltip by resting on it, rather than from a tap: `pressed` on pointerdown
- * answers whether it was a main-button press; `clickedByMouse`, once per
- * click, forgets the press as it answers. A click with no main-button press
- * before it (assistive tech, and any on native) is a tap's.
+ * Whether a click on the web came from a tap (a finger or pen), which opens
+ * and closes a tooltip, rather than from a mouse, which opens it by resting
+ * on it: `pressed` on pointerdown answers whether it was a main-button press;
+ * `clickedByTap`, once per click, forgets the press as it answers. A click
+ * with no press before it is no tap's: assistive tech clicks what lies at a
+ * control's center, which must press that control as before.
  */
 function useClickPointer() {
-  const mouse = useRef(false);
+  const tap = useRef(false);
   return useMemo(
     () => ({
       pressed: ({ nativeEvent }: { nativeEvent: { pointerType: string; button: number } }) => {
         const main = nativeEvent.button === 0;
-        mouse.current = main && nativeEvent.pointerType === 'mouse';
+        tap.current = main && nativeEvent.pointerType !== 'mouse';
         return main;
       },
-      clickedByMouse: () => {
-        const clicked = mouse.current;
-        mouse.current = false;
+      clickedByTap: () => {
+        const clicked = tap.current;
+        tap.current = false;
         return clicked;
       },
     }),
@@ -264,7 +266,9 @@ function useClickPointer() {
  * takes no press, so a tap on it opens the tooltip; an enabled one keeps its
  * press. Its whole box takes the presses nothing inside takes, so in a
  * pressable row, a tap there opens the tooltip instead of pressing the row;
- * on the web a mouse's click there presses the row, as on any text in it.
+ * on the web a mouse's click there presses the row, as on any text in it. So
+ * wrap the small part that needs explaining, never all of a row or link: a
+ * tap could no longer press it. A second tap closes the tooltip.
  * It closes as the mouse leaves (with a moment to reach the tooltip), as
  * focus leaves it, and on a press outside, Escape or the back button.
  *
@@ -326,11 +330,21 @@ function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Eleme
 
 /** The trigger anywhere else: a box. */
 function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Element {
-  const { anchor, openNow, openAfterDelay, closeNow, closeAfterGrace, pressStarted, pressEnded } =
-    useTooltip('Trigger');
+  const {
+    open,
+    anchor,
+    openNow,
+    openAfterDelay,
+    closeNow,
+    closeAfterGrace,
+    pressStarted,
+    pressEnded,
+  } = useTooltip('Trigger');
   // A trigger gone mid-press holds the tooltip no longer.
   useEffect(() => pressEnded, [pressEnded]);
   const clicks = useClickPointer();
+  // Whether the press began on an open tooltip, which its tap then closes.
+  const openAtPress = useRef(false);
   const setRef = useCallback(
     (node: ComponentRef<typeof View> | null) => {
       anchor.current = node;
@@ -352,12 +366,16 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         },
         // The main button's press, which ends with a click.
         onPointerDown: (event) => {
+          openAtPress.current = open;
           if (clicks.pressed(event)) pressStarted();
         },
-        // A tap opened the tooltip and presses nothing around it. A mouse, which
-        // opens it by resting, clicks what is around it, as on any text there.
+        // A tap opens the tooltip (or closes it, as on native) and presses
+        // nothing around it. A mouse, which opens it by resting, clicks what
+        // is around it, as on any text there.
         onClick: (event) => {
-          if (!clicks.clickedByMouse()) endClick(event);
+          if (!clicks.clickedByTap()) return;
+          endClick(event);
+          if (openAtPress.current) closeNow();
         },
         // Focus moving to another control inside keeps it open.
         onBlur: (event) => {
@@ -453,7 +471,7 @@ function TooltipContent({
         // A tap closes it once its click has landed here, so the click presses
         // nothing that was under it.
         onClick: () => {
-          if (!clicks.clickedByMouse()) closeNow();
+          if (clicks.clickedByTap()) closeNow();
         },
       }
     : // A tap that nothing inside takes.

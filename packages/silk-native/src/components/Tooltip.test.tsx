@@ -164,12 +164,25 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
   fireEvent.click(tip()!);
   expect(tip()).toBeNull();
   expect(presses).toEqual([]);
+  // A second tap on the trigger closes it, as on native.
+  tap(screen.getByText('12%'));
+  fireEvent.click(screen.getByText('12%'));
+  expect(tip()).not.toBeNull();
+  tap(screen.getByText('12%'));
+  fireEvent.click(screen.getByText('12%'));
+  expect(tip()).toBeNull();
+  expect(presses).toEqual([]);
   // The rest of the row keeps its press.
   click(screen.getByRole('button', { name: 'Apple' }));
   expect(presses).toEqual([1]);
-  // A click with no press before it (assistive tech) is a tap's.
+  // Assistive tech clicks what lies at the row's center with no press before
+  // it, which must press the row; so must a click after a tap that never
+  // clicked (a swipe) and a right-click.
   fireEvent.click(screen.getByText('12%'));
-  expect(presses).toEqual([1]);
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'touch', button: 0 });
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 2 });
+  fireEvent.click(screen.getByText('12%'));
+  expect(presses).toEqual([1, 1, 1]);
 });
 
 test("in a pressable row, a mouse's click on the trigger presses the row and one on the tooltip keeps it", () => {
@@ -183,9 +196,6 @@ test("in a pressable row, a mouse's click on the trigger presses the row and one
   fireEvent.pointerDown(tip()!, { pointerType: 'mouse', button: 0 });
   click(tip()!);
   expect(tip()).not.toBeNull();
-  // A right-click leaves no mouse press for a later click with none before it.
-  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 2 });
-  fireEvent.click(screen.getByText('12%'));
   expect(presses).toEqual([1]);
 });
 
@@ -204,15 +214,18 @@ test('in a link, a press on the trigger opens it and follows no link but its own
       </RNText>
     </SilkProvider>,
   );
-  click(screen.getByText('12%'));
+  // `fireEvent` answers whether nothing prevented the click's default: the browser following the href.
+  const tapClick = (element: HTMLElement, init?: object) => {
+    tap(element);
+    return fireEvent.click(element, init);
+  };
+  expect(tapClick(screen.getByText('12%'))).toBe(false);
   expect(tip()).not.toBeNull();
   expect(follows).toEqual([]);
-  // `fireEvent` answers whether nothing prevented the click's default: the browser following the href.
-  expect(fireEvent.click(screen.getByText('12%'))).toBe(false);
   // A link inside the trigger still goes where it says, and one with a modifier key opens the link around it elsewhere.
-  expect(fireEvent.click(screen.getByText('how?'))).toBe(true);
+  expect(tapClick(screen.getByText('how?'))).toBe(true);
   for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey']) {
-    expect(fireEvent.click(screen.getByText('12%'), { [key]: true })).toBe(true);
+    expect(tapClick(screen.getByText('12%'), { [key]: true })).toBe(true);
   }
   expect(follows).toEqual([]);
 });
@@ -331,7 +344,7 @@ test('a press on a part inside that takes no focus keeps it open, however long i
     expect(tip()).not.toBeNull();
     // The press's mousedown takes focus off the control, to nothing or to a
     // focusable box outside; its click comes later.
-    fireEvent.pointerDown(screen.getByTestId('trigger'), { button: 0 });
+    fireEvent.pointerDown(screen.getByTestId('trigger'), { pointerType: 'mouse', button: 0 });
     act(() => go.blur());
     tabTo(screen.getByRole('button', { name: 'Outside' }));
     act(() => rs.advanceTimersByTime(500));
@@ -452,6 +465,25 @@ test('a press that ends without a click (a context menu) holds it no longer', ()
   fireEvent.pointerDown(screen.getByTestId('trigger'), { button: 0 });
   fireEvent.contextMenu(screen.getByTestId('trigger'));
   act(() => go.blur());
+  expect(tip()).toBeNull();
+});
+
+test('a tap that ends with no click (a swipe) holds it no longer than the next press', async () => {
+  render(
+    <SilkProvider>
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          <Text>12%</Text>
+        </Tooltip.Trigger>
+        <Tooltip.Content>Share of this week's orders</Tooltip.Content>
+      </Tooltip.Root>
+      <Pressable accessibilityRole="button" accessibilityLabel="Elsewhere" />
+    </SilkProvider>,
+  );
+  tap(screen.getByText('12%'));
+  expect(tip()).not.toBeNull();
+  await tick();
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Elsewhere' }));
   expect(tip()).toBeNull();
 });
 
