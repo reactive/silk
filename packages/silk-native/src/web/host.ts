@@ -147,7 +147,7 @@ export interface WebDocument {
   ): void;
   addEventListener(
     type: string,
-    listener: () => void,
+    listener: (event: { readonly type: string }) => void,
     options: boolean | { readonly capture: boolean; readonly once?: boolean },
   ): void;
   removeEventListener(
@@ -162,7 +162,7 @@ export interface WebDocument {
   ): void;
   removeEventListener(
     type: string,
-    listener: () => void,
+    listener: (event: { readonly type: string }) => void,
     options: boolean | { readonly capture: boolean },
   ): void;
 }

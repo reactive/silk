@@ -149,11 +149,16 @@ function tap(element: HTMLElement) {
   fireEvent.touchEnd(element, { touches: [], changedTouches: [touch] });
 }
 
+/** A tap and its click; answers whether nothing prevented the click's default (a link's). */
+function tapClick(element: HTMLElement, init?: object) {
+  tap(element);
+  return fireEvent.click(element, init);
+}
+
 test('in a pressable row, a tap on the trigger opens it and presses nothing else', () => {
   const presses: number[] = [];
   render(<Row presses={presses} />);
-  tap(screen.getByText('12%'));
-  fireEvent.click(screen.getByText('12%'));
+  tapClick(screen.getByText('12%'));
   expect(tip()?.textContent).toBe("Share of this week's orders");
   // A tap on the tooltip closes it once its click lands there, not at the touch's
   // end, so the click can't land on what was under it; and it presses nothing,
@@ -165,19 +170,26 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
   expect(tip()).toBeNull();
   expect(presses).toEqual([]);
   // A second tap on the trigger closes it, as on native.
-  tap(screen.getByText('12%'));
-  fireEvent.click(screen.getByText('12%'));
+  tapClick(screen.getByText('12%'));
   expect(tip()).not.toBeNull();
-  tap(screen.getByText('12%'));
-  fireEvent.click(screen.getByText('12%'));
+  tapClick(screen.getByText('12%'));
   expect(tip()).toBeNull();
   expect(presses).toEqual([]);
   // The rest of the row keeps its press.
   click(screen.getByRole('button', { name: 'Apple' }));
   expect(presses).toEqual([1]);
-  // Assistive tech clicks what lies at the row's center with no press before
-  // it, which must press the row; so must a click after a tap that never
-  // clicked (a swipe) and a right-click.
+});
+
+test('in a pressable row, a click on the trigger with no tap before it presses the row', () => {
+  const presses: number[] = [];
+  render(<Row presses={presses} />);
+  // Assistive tech clicks what lies at the row's center, with no press before it.
+  fireEvent.click(screen.getByText('12%'));
+  expect(presses).toEqual([1]);
+  // Nor after a touch that ended with no click: a scroll, which cancels it,
+  // or a swipe, which the next press (here a right-click) ends.
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'touch', button: 0 });
+  fireEvent.pointerCancel(screen.getByText('12%'));
   fireEvent.click(screen.getByText('12%'));
   fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'touch', button: 0 });
   fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 2 });
@@ -214,11 +226,7 @@ test('in a link, a press on the trigger opens it and follows no link but its own
       </RNText>
     </SilkProvider>,
   );
-  // `fireEvent` answers whether nothing prevented the click's default: the browser following the href.
-  const tapClick = (element: HTMLElement, init?: object) => {
-    tap(element);
-    return fireEvent.click(element, init);
-  };
+  // False: the browser follows no href.
   expect(tapClick(screen.getByText('12%'))).toBe(false);
   expect(tip()).not.toBeNull();
   expect(follows).toEqual([]);
