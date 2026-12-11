@@ -98,7 +98,7 @@ interface TooltipContextValue {
 
 const TooltipContext = createContext<TooltipContextValue | null>(null);
 /** Closes the tooltip showing, wherever it is. */
-let closeShowing: (() => void) | undefined;
+let closeShowingTooltip: (() => void) | undefined;
 /** The delay a `Tooltip.Provider` sets for the tooltips inside it. */
 const DelayContext = createContext(DELAY_MS);
 
@@ -227,10 +227,10 @@ function TooltipRoot({
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
-    closeShowing?.();
-    closeShowing = close;
+    closeShowingTooltip?.();
+    closeShowingTooltip = close;
     return () => {
-      if (closeShowing === close) closeShowing = undefined;
+      if (closeShowingTooltip === close) closeShowingTooltip = undefined;
     };
   }, [open, setOpen]);
   // Asking for the state it is already in cancels a pending change and schedules
@@ -504,7 +504,7 @@ function TooltipContent({
         // focus out of the trigger (see `pressStarted`).
         onPointerDown: pressStarted,
         // A click closes it once it has landed here, so it presses nothing
-        // that was under it; a mouse's that selected its text keeps it.
+        // that was under it; a mouse's drag that selected its text keeps it.
         onClick: (event) => {
           if (clickedByTap() || !selectsTextIn(event.currentTarget)) closeNow();
         },

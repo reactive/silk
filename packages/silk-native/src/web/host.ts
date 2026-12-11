@@ -51,13 +51,11 @@ export interface WebNode {
 
 /** Whether text inside `node` is selected (a mouse dragged across it), on the web. */
 export const selectsTextIn = (node: unknown): boolean => {
-  const selection = (
-    globalThis as {
-      getSelection?: () => { readonly isCollapsed: boolean; readonly anchorNode: unknown } | null;
-    }
-  ).getSelection?.();
+  const selection = webDocument()?.getSelection?.();
+  if (!selection || selection.isCollapsed) return false;
+  const inside = webNode(node);
   return (
-    !!selection && !selection.isCollapsed && webNode(node).contains(webNode(selection.anchorNode))
+    inside.contains(webNode(selection.anchorNode)) || inside.contains(webNode(selection.focusNode))
   );
 };
 
@@ -152,6 +150,11 @@ export const PRESSES_STAY_INSIDE:
 /** The page's `document`: what listening on it, and finding focus, take. */
 export interface WebDocument {
   readonly activeElement?: unknown;
+  getSelection?(): {
+    readonly isCollapsed: boolean;
+    readonly anchorNode: unknown;
+    readonly focusNode: unknown;
+  } | null;
   addEventListener(
     type: 'keydown',
     listener: (event: WebKeyEvent) => void,

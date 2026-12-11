@@ -92,11 +92,11 @@ export function FloatingLayer({
     const self = layer.current;
     // A control inside the anchor that focus came in from (a tooltip's
     // trigger is a box around one), which takes it back before the anchor.
-    let from: HTMLElement | undefined;
+    let focusOrigin: HTMLElement | undefined;
     const onFocusIn = ({ relatedTarget }: FocusEvent) => {
       const anchorNode = anchorElement();
       if (relatedTarget instanceof HTMLElement && anchorNode?.contains(relatedTarget)) {
-        from = relatedTarget;
+        focusOrigin = relatedTarget;
       }
     };
     self?.addEventListener('focusin', onFocusIn);
@@ -104,7 +104,8 @@ export function FloatingLayer({
       self?.removeEventListener('focusin', onFocusIn);
       // Runs as it closes, before it leaves the page, so focus inside it is still there to see.
       if (self?.contains(document.activeElement)) {
-        (from?.isConnected ? from : anchorElement())?.focus();
+        const anchorNode = anchorElement();
+        (focusOrigin && anchorNode?.contains(focusOrigin) ? focusOrigin : anchorNode)?.focus();
       }
     };
   }, [client, host, anchor]);
