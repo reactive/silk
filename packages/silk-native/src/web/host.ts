@@ -79,14 +79,15 @@ const stop = (event: { stopPropagation(): void }): void => event.stopPropagation
 
 /**
  * On the web, react-native-web presses a pressable on the click, which
- * bubbles past whatever took the press. Spread on a view that takes presses
- * itself (a tooltip's trigger) so its press ends there, as a pressable's does:
+ * bubbles past whatever took the press. Spread on a view that takes taps
+ * itself (a tooltip's trigger) so its click ends there, as a pressable's does:
  * a pressable inside still takes its own, as it stops its click first.
  * Nothing on native, where only the view that takes the responder presses.
- * A listener on the page that must hear these clicks listens in the capture
- * phase, as `swallowDragClick` does.
+ * A page listener that must hear these clicks, or the keys
+ * `PRESSES_STAY_INSIDE` stops, listens in the capture phase, as
+ * `swallowDragClick` does.
  */
-export const PRESS_ENDS_HERE: { readonly onClick: typeof stop } | undefined = WEB
+export const CLICK_ENDS_HERE: { readonly onClick: typeof stop } | undefined = WEB
   ? { onClick: stop }
   : undefined;
 

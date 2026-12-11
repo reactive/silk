@@ -32,7 +32,7 @@ import { typographyStyle } from '../styles/mappers/shared.js';
 import { useTheme } from '../theme/ThemeProvider.js';
 import {
   matchesFocusVisible,
-  PRESS_ENDS_HERE,
+  CLICK_ENDS_HERE,
   WEB,
   type WebFocusEvent,
   webDocument,
@@ -335,8 +335,8 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
       ref={setRef}
       {...rest}
       {...web}
-      // A press that reaches it opened the tooltip, and presses nothing around it.
-      {...PRESS_ENDS_HERE}
+      // A tap that reaches it opened the tooltip, and presses nothing around it.
+      {...CLICK_ENDS_HERE}
       // Asked last, after everything inside: only a press nothing inside takes reaches it.
       onStartShouldSetResponder={() => true}
       onResponderRelease={openNow}

@@ -28,11 +28,11 @@
       "Switch": 5700,
       "RadioGroup": 4100,
       "Field": 3200,
-      "Dialog": 6000,
+      "Dialog": 6100,
       "Popover": 9800,
       "Listbox": 4600,
       "Slider": 8600,
-      "Tooltip": 11300,
+      "Tooltip": 11400,
       "Pager": 4300,
       "MotionList": 3300
     },

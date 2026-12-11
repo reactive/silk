@@ -538,6 +538,34 @@ test('Popover with nothing to focus inside takes focus itself as it opens', () =
   expect(document.activeElement).toBe(popover()!.parentElement);
 });
 
+test('A click or Enter in a Popover inside a pressable row presses nothing outside it', () => {
+  const presses: number[] = [];
+  function Row() {
+    const anchor = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <SilkProvider theme={theme}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Inbox" onPress={() => presses.push(1)}>
+          <View ref={anchor} />
+          <Popover.Root open onOpenChange={() => {}} anchor={anchor}>
+            <Popover.Content testID="popover">
+              <Text>Inside</Text>
+            </Popover.Content>
+          </Popover.Root>
+        </Pressable>
+      </SilkProvider>
+    );
+  }
+  render(<Row />);
+  // React bubbles both out of the layer's portal to the row that renders the popover.
+  fireEvent.click(screen.getByText('Inside'));
+  // With nothing to focus inside, the layer takes focus itself.
+  const layer = popover()!.parentElement!;
+  expect(document.activeElement).toBe(layer);
+  fireEvent.keyDown(layer, { key: 'Enter' });
+  fireEvent.keyUp(layer, { key: 'Enter' });
+  expect(presses).toEqual([]);
+});
+
 test('Popover whose anchor mounts frames later is placed, and closes as it scrolls away', async () => {
   const { rerender } = render(<LateAnchor anchored={false} />);
   const layer = () => popover()!.parentElement!;
