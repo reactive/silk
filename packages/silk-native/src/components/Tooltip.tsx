@@ -236,11 +236,10 @@ function TooltipRoot({
   // one a press holds once that press's click closes it.
   useEffect(() => {
     if (!open) return;
-    const close = closeNow;
     closeShowingTooltip?.();
-    closeShowingTooltip = close;
+    closeShowingTooltip = closeNow;
     return () => {
-      if (closeShowingTooltip === close) closeShowingTooltip = undefined;
+      if (closeShowingTooltip === closeNow) closeShowingTooltip = undefined;
     };
   }, [open, closeNow]);
   // Asking for the state it is already in cancels a pending change and schedules
