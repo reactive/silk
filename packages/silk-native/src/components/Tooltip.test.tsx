@@ -160,6 +160,7 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
   // though React bubbles its click out of the portal to the row.
   tap(tip()!);
   expect(tip()).not.toBeNull();
+  expect(presses).toEqual([]);
   fireEvent.click(tip()!);
   expect(tip()).toBeNull();
   expect(presses).toEqual([]);

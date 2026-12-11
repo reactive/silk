@@ -220,8 +220,10 @@ type WebHandlers =
   | 'onFocus'
   | 'onBlur';
 type TriggerHandlers = WebHandlers | 'onStartShouldSetResponder' | 'onResponderRelease';
-/** React Native's types have no `onClick`; react-native-web passes it on. */
-type WebTriggerHandlers = Pick<ViewProps, WebHandlers> & { onClick(event: WebClickEvent): void };
+/** Some View handlers, and react-native-web's `onClick`, which React Native's types lack. */
+type WithWebClick<Handlers extends keyof ViewProps> = Pick<ViewProps, Handlers> & {
+  onClick?(event: WebClickEvent): void;
+};
 
 export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | TriggerHandlers> {
   readonly ref?: Ref<ComponentRef<typeof View>>;
@@ -333,7 +335,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
     },
     [anchor, ref],
   );
-  const web: WebTriggerHandlers | undefined = WEB
+  const web: WithWebClick<WebHandlers> | undefined = WEB
     ? {
         onPointerEnter: (event) => {
           if (event.nativeEvent.pointerType === 'mouse') openAfterDelay();
@@ -386,10 +388,6 @@ type ContentHandlers =
   | 'onPointerDown'
   | 'onStartShouldSetResponder'
   | 'onResponderRelease';
-/** React Native's types have no `onClick`; react-native-web passes it on. */
-type ContentOwnHandlers = Pick<ViewProps, ContentHandlers> & {
-  onClick?(event: WebClickEvent): void;
-};
 
 export interface TooltipContentProps
   extends Omit<ViewProps, 'children' | 'style' | ContentHandlers> {
@@ -436,7 +434,7 @@ function TooltipContent({
   // A trigger inside text has no box: only a tap gives it one to open beside.
   // Opened by `open` alone it would be an unplaced layer taking the next tap, so it waits.
   if (!open || (boxless && !spot)) return null;
-  const own: ContentOwnHandlers = WEB
+  const own: WithWebClick<ContentHandlers> = WEB
     ? {
         // A mouse can rest on it; a touch lifting off it is no leave.
         onPointerEnter: (event) => {
@@ -447,7 +445,9 @@ function TooltipContent({
         },
         onPointerDown: (event) => {
           clicks.pressed(event);
-          // A mouse's press keeps it open as focus leaves the trigger for nothing.
+          // A mouse's mousedown can take focus off the trigger to nothing; the
+          // press holds it open until its click. A touch's mousedown comes after
+          // the finger lifts, with its click, so a tap needs no hold.
           if (event.nativeEvent.pointerType === 'mouse' && event.nativeEvent.button === 0) {
             pressStarted();
           }
