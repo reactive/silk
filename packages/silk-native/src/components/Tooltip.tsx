@@ -31,9 +31,10 @@ import { mapTooltipStyle } from '../styles/mappers/overlay.js';
 import { typographyStyle } from '../styles/mappers/shared.js';
 import { useTheme } from '../theme/ThemeProvider.js';
 import {
+  endClick,
   matchesFocusVisible,
-  CLICK_ENDS_HERE,
   WEB,
+  type WebClickEvent,
   type WebFocusEvent,
   webDocument,
   webNode,
@@ -219,6 +220,8 @@ type WebHandlers =
   | 'onFocus'
   | 'onBlur';
 type TriggerHandlers = WebHandlers | 'onStartShouldSetResponder' | 'onResponderRelease';
+/** React Native's types have no `onClick`; react-native-web passes it on. */
+type WebTriggerHandlers = Pick<ViewProps, WebHandlers> & { onClick(event: WebClickEvent): void };
 
 export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | TriggerHandlers> {
   readonly ref?: Ref<ComponentRef<typeof View>>;
@@ -297,6 +300,8 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
     useTooltip('Trigger');
   // A trigger gone mid-press holds the tooltip no longer.
   useEffect(() => pressEnded, [pressEnded]);
+  // The pointer whose press ends in the next click.
+  const pointer = useRef<string>(undefined);
   const setRef = useCallback(
     (node: ComponentRef<typeof View> | null) => {
       anchor.current = node;
@@ -304,7 +309,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
     },
     [anchor, ref],
   );
-  const web: Pick<ViewProps, WebHandlers> | undefined = WEB
+  const web: WebTriggerHandlers | undefined = WEB
     ? {
         onPointerEnter: (event) => {
           if (event.nativeEvent.pointerType === 'mouse') openAfterDelay();
@@ -318,7 +323,13 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         },
         // The main button's press, which ends with a click.
         onPointerDown: (event) => {
+          pointer.current = event.nativeEvent.pointerType;
           if (event.nativeEvent.button === 0) pressStarted();
+        },
+        // A tap opened the tooltip and presses nothing around it. A mouse, which
+        // opens it by resting, clicks what is around it, as on any text there.
+        onClick: (event) => {
+          if (pointer.current !== 'mouse') endClick(event);
         },
         // Focus moving to another control inside keeps it open.
         onBlur: (event) => {
@@ -335,8 +346,6 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
       ref={setRef}
       {...rest}
       {...web}
-      // A tap that reaches it opened the tooltip, and presses nothing around it.
-      {...CLICK_ENDS_HERE}
       // Asked last, after everything inside: only a press nothing inside takes reaches it.
       onStartShouldSetResponder={() => true}
       onResponderRelease={openNow}
@@ -346,7 +355,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
   );
 }
 
-/** Content's own handlers: hovering on the web, a tap closing it on native. */
+/** Content's own handlers: hovering on the web, a tap closing it. */
 type ContentHandlers =
   | 'onPointerEnter'
   | 'onPointerLeave'
@@ -377,8 +386,8 @@ export interface TooltipContentProps
 /**
  * A short line beside the trigger while open, on the floating layer
  * `Popover` uses: on the web it never takes focus and a mouse can move onto
- * it without closing it; on native it is a transparent Modal a tap anywhere,
- * itself included, closes.
+ * it without closing it; on native it is a transparent Modal a tap anywhere
+ * closes. A tap on it closes it on both.
  */
 function TooltipContent({
   side = 'top',
@@ -396,18 +405,20 @@ function TooltipContent({
   // A trigger inside text has no box: only a tap gives it one to open beside.
   // Opened by `open` alone it would be an unplaced layer taking the next tap, so it waits.
   if (!open || (boxless && !spot)) return null;
-  const own: Pick<ViewProps, ContentHandlers> = WEB
-    ? {
-        // A mouse can rest on it; a touch lifting off it is no leave.
-        onPointerEnter: (event) => {
-          if (event.nativeEvent.pointerType === 'mouse') openNow();
-        },
-        onPointerLeave: (event) => {
-          if (event.nativeEvent.pointerType === 'mouse') closeAfterGrace();
-        },
-      }
-    : // A tap that nothing inside takes.
-      { onStartShouldSetResponder: () => true, onResponderRelease: closeNow };
+  const own: Pick<ViewProps, ContentHandlers> = {
+    // A mouse can rest on it; a touch lifting off it is no leave.
+    ...(WEB && {
+      onPointerEnter: (event) => {
+        if (event.nativeEvent.pointerType === 'mouse') openNow();
+      },
+      onPointerLeave: (event) => {
+        if (event.nativeEvent.pointerType === 'mouse') closeAfterGrace();
+      },
+    }),
+    // A tap that nothing inside takes closes it.
+    onStartShouldSetResponder: () => true,
+    onResponderRelease: closeNow,
+  };
   return (
     <FloatingLayer
       anchor={anchor}

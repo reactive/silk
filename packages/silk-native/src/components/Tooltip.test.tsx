@@ -125,7 +125,7 @@ test('an enabled control keeps its press', () => {
   expect(tip()).toBeNull();
 });
 
-test('in a pressable row, a press on the trigger opens it and presses nothing else', () => {
+test('in a pressable row, a tap on the trigger opens it and presses nothing else', () => {
   const presses: number[] = [];
   render(
     <SilkProvider>
@@ -141,12 +141,18 @@ test('in a pressable row, a press on the trigger opens it and presses nothing el
   );
   click(screen.getByText('12%'));
   expect(tip()?.textContent).toBe("Share of this week's orders");
-  // Nor does one on the tooltip, though React bubbles its click out of the portal to the row.
+  // A tap on the tooltip closes it and presses nothing, though React bubbles its
+  // click out of the portal to the row.
   click(tip()!);
+  expect(tip()).toBeNull();
   expect(presses).toEqual([]);
   // The rest of the row keeps its press.
   click(screen.getByRole('button', { name: 'Apple' }));
   expect(presses).toEqual([1]);
+  // A mouse, which opens the tooltip by resting on the trigger, clicks the row there.
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 0 });
+  click(screen.getByText('12%'));
+  expect(presses).toEqual([1, 1]);
 });
 
 test('in a link, a press on the trigger opens it and follows no link but its own', () => {

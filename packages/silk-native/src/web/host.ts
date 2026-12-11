@@ -87,31 +87,24 @@ export interface WebClickEvent {
 const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
 
 /**
- * Ends a click a view took: nothing around it hears it, and a link around
- * it doesn't follow its `href` either (a link inside it still does, as does
- * one opened elsewhere with a modifier key, as a router's link leaves it).
+ * On the web, react-native-web presses a pressable on the click, which
+ * bubbles past whatever took the press. A view that takes taps itself (a
+ * tooltip's trigger) ends its click with this, as a pressable does: nothing
+ * around it hears it, and a link around it doesn't follow its `href` either (a
+ * link inside it still does, as does one opened elsewhere with a modifier key,
+ * as a router's link leaves it). A pressable inside still takes its own, as it
+ * stops its click first.
+ * Web only: on native only the view that takes the responder presses.
+ * A page listener that must hear these clicks, or the keys
+ * `PRESSES_STAY_INSIDE` stops, listens in the capture phase, as
+ * `swallowDragClick` does.
  */
-const endClick = (event: WebClickEvent): void => {
+export const endClick = (event: WebClickEvent): void => {
   event.stopPropagation();
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const link = webNode(event.target).closest?.('a[href]');
   if (link && !webNode(event.currentTarget).contains(link)) event.preventDefault();
 };
-
-/**
- * On the web, react-native-web presses a pressable on the click, which
- * bubbles past whatever took the press. Spread on a view that takes taps
- * itself (a tooltip's trigger) so its click ends there, as a pressable's does,
- * a link around it included: a pressable inside still takes its own, as it
- * stops its click first.
- * Nothing on native, where only the view that takes the responder presses.
- * A page listener that must hear these clicks, or the keys
- * `PRESSES_STAY_INSIDE` stops, listens in the capture phase, as
- * `swallowDragClick` does.
- */
-export const CLICK_ENDS_HERE: { readonly onClick: typeof endClick } | undefined = WEB
-  ? { onClick: endClick }
-  : undefined;
 
 /** A key pressed inside a portal, as its root hears it. */
 type PressKeyEvent = Pick<WebKeyDownEvent, 'nativeEvent'> & { stopPropagation(): void };
