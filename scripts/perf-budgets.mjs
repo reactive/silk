@@ -27,6 +27,10 @@ const nativeEntry = join(root, 'packages/silk-native/dist/index.js');
 const nativeSourceEntry = join(root, 'packages/silk-native/src/index.ts');
 const cssPath = join(silkDist, 'index.css');
 const budgetPath = join(root, 'perf-budgets.json');
+const nativePeers = Object.keys(
+  JSON.parse(readFileSync(join(root, 'packages/silk-native/package.json'), 'utf8'))
+    .peerDependencies,
+);
 const write = process.argv.includes('--write');
 
 function gzipBytes(buf) {
@@ -68,21 +72,11 @@ async function measureIsolatedJs(
 /**
  * A silk-native component on each platform: its `#…` imports pick a file by the
  * `react-native` condition, so an app (Metro) and the web (react-native-web) each
- * load files the other never does. Its budget holds the larger of the two.
+ * load files the other never does. Its budget holds both.
  */
 async function measureNativeJs(exportName, tmpDir) {
-  const options = {
-    entryPath: nativeEntry,
-    // Peers too: the consumer already has them.
-    external: [
-      'react',
-      'react/jsx-runtime',
-      'react-native',
-      'react-native-gesture-handler',
-      'react-native-reanimated',
-      'react-native-worklets',
-    ],
-  };
+  // Peers stay out (a package's subpaths too): the consumer already has them.
+  const options = { entryPath: nativeEntry, external: nativePeers };
   const [app, web] = await Promise.all([
     measureIsolatedJs(exportName, tmpDir, {
       ...options,
@@ -91,7 +85,7 @@ async function measureNativeJs(exportName, tmpDir) {
     }),
     measureIsolatedJs(exportName, tmpDir, { ...options, prefix: 'native-web-' }),
   ]);
-  return { app, web, gzip: Math.max(app.gzip, web.gzip) };
+  return { app, web };
 }
 
 function measureCss() {
@@ -231,10 +225,12 @@ async function main() {
         `  ${name.padEnd(14)} gzip: ${isolated[name].gzip} B (raw ${isolated[name].raw})`,
       );
     }
-    console.log('  native (react + react-native external; CSS N/A), app / web:');
+    console.log('  native (peers external; CSS N/A), app / web:');
     for (const name of nativeComponents) {
       const { app, web } = nativeIsolated[name];
-      console.log(`  native ${name.padEnd(8)} gzip: ${app.gzip} / ${web.gzip} B`);
+      console.log(
+        `  native ${name.padEnd(8)} gzip: ${app.gzip} / ${web.gzip} B (raw ${app.raw} / ${web.raw})`,
+      );
     }
     console.log(`  SSR median (informational): ${ssr.medianMs} ms`);
 
@@ -270,10 +266,10 @@ async function main() {
           fail(`missing nativeIsolatedGzip budget for ${name}`);
           continue;
         }
-        if (nativeIsolated[name].gzip > max) {
-          fail(
-            `native ${name} gzip ${nativeIsolated[name].gzip} > budget ${max} (app or web)`,
-          );
+        for (const [platform, size] of Object.entries(nativeIsolated[name])) {
+          if (size.gzip > max) {
+            fail(`native ${name} ${platform} gzip ${size.gzip} > budget ${max}`);
+          }
         }
       }
       if (ssr.medianMs > budgets.ssrMedianMsSoft) {
