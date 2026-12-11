@@ -74,19 +74,26 @@ export interface WebClickEvent {
   stopPropagation(): void;
   preventDefault(): void;
   /** Where it landed. */
-  readonly target?: unknown;
+  readonly target: unknown;
   /** The element whose handler hears it. */
-  readonly currentTarget?: unknown;
+  readonly currentTarget: unknown;
+  /** Held with it, a link opens elsewhere (a new tab or window) or downloads. */
+  readonly metaKey?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly shiftKey?: boolean;
+  readonly altKey?: boolean;
 }
 
 const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
 
 /**
  * Ends a click a view took: nothing around it hears it, and a link around
- * it doesn't follow its `href` either (a link inside it still does).
+ * it doesn't follow its `href` either (a link inside it still does, as does
+ * one opened elsewhere with a modifier key, as a router's link leaves it).
  */
 const endClick = (event: WebClickEvent): void => {
   event.stopPropagation();
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const link = webNode(event.target).closest?.('a[href]');
   if (link && !webNode(event.currentTarget).contains(link)) event.preventDefault();
 };
@@ -107,10 +114,7 @@ export const CLICK_ENDS_HERE: { readonly onClick: typeof endClick } | undefined 
   : undefined;
 
 /** A key pressed inside a portal, as its root hears it. */
-interface PressKeyEvent {
-  readonly nativeEvent: { readonly key: string };
-  stopPropagation(): void;
-}
+type PressKeyEvent = Pick<WebKeyDownEvent, 'nativeEvent'> & { stopPropagation(): void };
 
 /** The keys react-native-web presses on. */
 const PRESS_KEYS: ReadonlySet<string> = new Set(['Enter', ' ', 'Spacebar']);

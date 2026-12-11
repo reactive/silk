@@ -108,27 +108,31 @@ dialogTest('Dialog placement comes from the prop, else SilkDefaults, else center
 });
 
 dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing outside it', () => {
-  const presses: number[] = [];
-  render(
-    <SilkProvider theme={theme}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Inbox" onPress={() => presses.push(1)}>
-        <BaseDialog.Root open onOpenChange={() => {}}>
-          <BaseDialog.Content>
-            <BaseDialog.Title>Message</BaseDialog.Title>
-          </BaseDialog.Content>
-        </BaseDialog.Root>
-      </Pressable>
-    </SilkProvider>,
-  );
-  // React bubbles the click out of the Modal's portal to the row that renders the dialog.
-  fireEvent.click(screen.getByText('Message'));
-  // And Enter, which react-native-web presses on from any focused element: with
-  // nothing to focus inside, the Modal's focus trap focuses its own box.
-  const trap = document.activeElement!;
-  expect(trap.contains(screen.getByText('Message'))).toBe(true);
-  fireEvent.keyDown(trap, { key: 'Enter' });
-  fireEvent.keyUp(trap, { key: 'Enter' });
-  expect(presses).toEqual([]);
+  // With nothing to focus inside, the Modal's focus trap focuses its own box.
+  for (const focusable of [false, true]) {
+    const presses: number[] = [];
+    const { unmount } = render(
+      <SilkProvider theme={theme}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Inbox" onPress={() => presses.push(1)}>
+          <BaseDialog.Root open onOpenChange={() => {}}>
+            <BaseDialog.Content>
+              <BaseDialog.Title>Message</BaseDialog.Title>
+              {focusable ? <View focusable /> : null}
+            </BaseDialog.Content>
+          </BaseDialog.Root>
+        </Pressable>
+      </SilkProvider>,
+    );
+    // React bubbles the click out of the Modal's portal to the row that renders the dialog.
+    fireEvent.click(screen.getByText('Message'));
+    // And Enter, which react-native-web presses on from any focused element.
+    const focused = document.activeElement!;
+    expect(focused).not.toBe(document.body);
+    fireEvent.keyDown(focused, { key: 'Enter' });
+    fireEvent.keyUp(focused, { key: 'Enter' });
+    expect(presses).toEqual([]);
+    unmount();
+  }
 });
 
 function DialogWithPopover({

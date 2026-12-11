@@ -149,7 +149,7 @@ test('in a pressable row, a press on the trigger opens it and presses nothing el
   expect(presses).toEqual([1]);
 });
 
-test('in a link, a press on the trigger opens it and follows no link', () => {
+test('in a link, a press on the trigger opens it and follows no link but its own', () => {
   const follows: number[] = [];
   render(
     <SilkProvider>
@@ -157,7 +157,7 @@ test('in a link, a press on the trigger opens it and follows no link', () => {
         Apple{' '}
         <Tooltip.Root>
           <Tooltip.Trigger>
-            <Text>12%</Text>
+            <Text>12%</Text> <RNText href="/help/shares">how?</RNText>
           </Tooltip.Trigger>
           <Tooltip.Content>Share of this week's orders</Tooltip.Content>
         </Tooltip.Root>
@@ -169,6 +169,10 @@ test('in a link, a press on the trigger opens it and follows no link', () => {
   expect(follows).toEqual([]);
   // `fireEvent` answers whether nothing prevented the click's default: the browser following the href.
   expect(fireEvent.click(screen.getByText('12%'))).toBe(false);
+  // A link inside the trigger still goes where it says, and the one around it opens in a new tab.
+  expect(fireEvent.click(screen.getByText('how?'))).toBe(true);
+  expect(fireEvent.click(screen.getByText('12%'), { ctrlKey: true })).toBe(true);
+  expect(follows).toEqual([]);
 });
 
 test("an enabled field's label keeps its press, and a disabled one's opens it", async () => {
