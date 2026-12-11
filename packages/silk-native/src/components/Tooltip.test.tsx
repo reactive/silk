@@ -1,6 +1,7 @@
 import { expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Text as RNText } from 'react-native';
+import { type ComponentRef, useRef } from 'react';
+import { Text as RNText, type View } from 'react-native';
 import { SilkProvider } from '../theme/SilkProvider.js';
 import { Field } from './Field.js';
 import { Pressable } from './Pressable.js';
@@ -361,6 +362,32 @@ test('controlled, it shows what it is told and asks to change', () => {
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(asks).toEqual([false]);
   expect(tip()).not.toBeNull();
+});
+
+test('with an anchor and no trigger, it opens beside the anchor by `open` alone', () => {
+  const asks: boolean[] = [];
+  function Row() {
+    const row = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <>
+        <Pressable ref={row} accessibilityRole="button" accessibilityLabel="Order 12" />
+        <Tooltip.Root open anchor={row} onOpenChange={(open) => asks.push(open)}>
+          <Tooltip.Content>Ships in 3 days</Tooltip.Content>
+        </Tooltip.Root>
+      </>
+    );
+  }
+  render(
+    <SilkProvider>
+      <Row />
+    </SilkProvider>,
+  );
+  expect(tip()?.textContent).toBe('Ships in 3 days');
+  // A press on its anchor is the anchor's own, not one outside.
+  click(screen.getByRole('button', { name: 'Order 12' }));
+  expect(asks).toEqual([]);
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(asks).toEqual([false]);
 });
 
 test('a press on a part inside that takes no focus keeps it open, however long it is held', () => {

@@ -134,6 +134,11 @@ export interface TooltipRootProps {
   readonly onOpenChange?: (open: boolean) => void;
   /** Milliseconds a mouse rests on the trigger before it opens (web). @default the Provider's, or 700 */
   readonly delayDuration?: number;
+  /**
+   * The view it opens beside, for a tooltip with no `Trigger`, opened by
+   * `open` alone (a row explaining itself as keyboard focus lands on it).
+   */
+  readonly anchor?: RefObject<ComponentRef<typeof View> | null>;
   readonly children?: ReactNode;
 }
 
@@ -142,12 +147,14 @@ function TooltipRoot({
   defaultOpen = false,
   onOpenChange,
   delayDuration: delayProp,
+  anchor: anchorProp,
   children,
 }: TooltipRootProps): JSX.Element {
   const providerDelay = useContext(DelayContext);
   const delayDuration = delayProp ?? providerDelay;
   const [open, setUncontrolled] = useControllableValue(openProp, defaultOpen);
-  const anchor = useRef<ComponentRef<typeof View>>(null);
+  const triggerBox = useRef<ComponentRef<typeof View>>(null);
+  const anchor = anchorProp ?? triggerBox;
   const [spot, setSpot] = useState<Box>();
   const [boxless, setBoxless] = useState(false);
   // A tap's spot lasts only as long as the open it started. Any close drops
@@ -277,7 +284,7 @@ function TooltipRoot({
   );
   const value = useMemo(
     () => ({ open, anchor, spot, boxless, setBoxless, ...actions }),
-    [open, spot, boxless, actions],
+    [open, anchor, spot, boxless, actions],
   );
   return <TooltipContext.Provider value={value}>{children}</TooltipContext.Provider>;
 }
