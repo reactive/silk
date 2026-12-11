@@ -125,9 +125,9 @@ test('an enabled control keeps its press', () => {
   expect(tip()).toBeNull();
 });
 
-test('in a pressable row, a tap on the trigger opens it and presses nothing else', () => {
-  const presses: number[] = [];
-  render(
+/** A row that opens an item, with a tooltip on a number in it. */
+function Row({ presses }: { presses: number[] }) {
+  return (
     <SilkProvider>
       <Pressable accessibilityRole="button" accessibilityLabel="Apple" onPress={() => presses.push(1)}>
         <Tooltip.Root>
@@ -137,30 +137,55 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
           <Tooltip.Content>Share of this week's orders</Tooltip.Content>
         </Tooltip.Root>
       </Pressable>
-    </SilkProvider>,
+    </SilkProvider>
   );
-  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'touch', button: 0 });
-  click(screen.getByText('12%'));
+}
+
+/** A finger's tap: the responder hears the touch end before the click lands. */
+function tap(element: HTMLElement) {
+  const touch = { identifier: 0, pageX: 0, pageY: 0, force: 1, target: element };
+  fireEvent.pointerDown(element, { pointerType: 'touch', button: 0 });
+  fireEvent.touchStart(element, { touches: [touch], changedTouches: [touch] });
+  fireEvent.touchEnd(element, { touches: [], changedTouches: [touch] });
+}
+
+test('in a pressable row, a tap on the trigger opens it and presses nothing else', () => {
+  const presses: number[] = [];
+  render(<Row presses={presses} />);
+  tap(screen.getByText('12%'));
+  fireEvent.click(screen.getByText('12%'));
   expect(tip()?.textContent).toBe("Share of this week's orders");
-  // A tap on the tooltip closes it and presses nothing, though React bubbles its
-  // click out of the portal to the row.
-  click(tip()!);
+  // A tap on the tooltip closes it once its click lands there, not at the touch's
+  // end, so the click can't land on what was under it; and it presses nothing,
+  // though React bubbles its click out of the portal to the row.
+  tap(tip()!);
+  expect(tip()).not.toBeNull();
+  fireEvent.click(tip()!);
   expect(tip()).toBeNull();
   expect(presses).toEqual([]);
   // The rest of the row keeps its press.
   click(screen.getByRole('button', { name: 'Apple' }));
   expect(presses).toEqual([1]);
-  // A mouse, which opens the tooltip by resting on the trigger, clicks the row there.
+  // A click with no press before it (assistive tech) is a tap's.
+  fireEvent.click(screen.getByText('12%'));
+  expect(presses).toEqual([1]);
+});
+
+test("in a pressable row, a mouse's click on the trigger presses the row and one on the tooltip keeps it", () => {
+  const presses: number[] = [];
+  render(<Row presses={presses} />);
+  // A mouse opens the tooltip by resting on the trigger, so its click there presses the row.
   fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 0 });
   click(screen.getByText('12%'));
-  expect(presses).toEqual([1, 1]);
-  // And a mouse resting on the tooltip may click it (or select its text) and keep it.
+  expect(presses).toEqual([1]);
+  // A mouse resting on the tooltip may click it (or select its text) and keep it.
   fireEvent.pointerDown(tip()!, { pointerType: 'mouse', button: 0 });
   click(tip()!);
   expect(tip()).not.toBeNull();
-  // A click with no press before it (assistive tech) is a tap's again.
+  // A right-click leaves no mouse press for a later click with none before it.
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 2 });
   fireEvent.click(screen.getByText('12%'));
-  expect(presses).toEqual([1, 1]);
+  expect(presses).toEqual([1]);
 });
 
 test('in a link, a press on the trigger opens it and follows no link but its own', () => {
@@ -318,6 +343,27 @@ test('a press on a part inside that takes no focus keeps it open, however long i
   } finally {
     rs.useRealTimers();
   }
+});
+
+test("a mouse's press on the tooltip keeps it open as focus leaves the trigger", () => {
+  render(
+    <SilkProvider>
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go" />
+        </Tooltip.Trigger>
+        <Tooltip.Content>Starts the game</Tooltip.Content>
+      </Tooltip.Root>
+    </SilkProvider>,
+  );
+  const go = screen.getByRole('button', { name: 'Go' });
+  tabTo(go);
+  expect(tip()).not.toBeNull();
+  // Its mousedown takes focus off the control to nothing; its click comes later.
+  fireEvent.pointerDown(tip()!, { pointerType: 'mouse', button: 0 });
+  act(() => go.blur());
+  click(tip()!);
+  expect(tip()).not.toBeNull();
 });
 
 test('a controlled owner that keeps it open is asked again on the next close', () => {
