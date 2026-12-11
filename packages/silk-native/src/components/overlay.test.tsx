@@ -108,7 +108,8 @@ dialogTest('Dialog placement comes from the prop, else SilkDefaults, else center
 });
 
 dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing outside it', () => {
-  for (const focusable of [false, true]) {
+  // `pressable`: a button inside the dialog, which keeps its own click.
+  for (const pressable of [false, true]) {
     const presses: number[] = [];
     const { unmount } = render(
       <SilkProvider theme={theme}>
@@ -116,7 +117,9 @@ dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing 
           <BaseDialog.Root open onOpenChange={() => {}}>
             <BaseDialog.Content>
               <BaseDialog.Title>Message</BaseDialog.Title>
-              {focusable ? <View focusable testID="inside" /> : null}
+              {pressable ? (
+                <Pressable accessibilityRole="button" testID="inside" onPress={() => presses.push(2)} />
+              ) : null}
             </BaseDialog.Content>
           </BaseDialog.Root>
         </Pressable>
@@ -126,12 +129,13 @@ dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing 
     fireEvent.click(screen.getByText('Message'));
     // And Enter, which react-native-web presses on from any focused element.
     const focused = document.activeElement!;
-    if (focusable) expect(focused).toBe(screen.getByTestId('inside'));
+    if (pressable) expect(focused).toBe(screen.getByTestId('inside'));
     // With nothing to focus inside, the Modal's focus trap focuses its own box.
     else expect(focused.contains(screen.getByText('Message'))).toBe(true);
     fireEvent.keyDown(focused, { key: 'Enter' });
     fireEvent.keyUp(focused, { key: 'Enter' });
-    expect(presses).toEqual([]);
+    if (pressable) fireEvent.click(focused);
+    expect(presses).toEqual(pressable ? [2] : []);
     unmount();
   }
 });
