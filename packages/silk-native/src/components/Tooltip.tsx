@@ -229,12 +229,36 @@ export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | Trigge
 }
 
 /**
+ * Whether a click came from a mouse, which on the web opens and keeps a
+ * tooltip by resting on it, rather than from a tap: `pressed` on pointerdown,
+ * `byMouse` once per click. A click with no press before it (assistive tech,
+ * and any on native) is a tap's.
+ */
+function useClickPointer() {
+  const type = useRef<string>(undefined);
+  return useMemo(
+    () => ({
+      pressed: (event: { nativeEvent: { pointerType: string } }) => {
+        type.current = event.nativeEvent.pointerType;
+      },
+      byMouse: () => {
+        const mouse = type.current === 'mouse';
+        type.current = undefined;
+        return mouse;
+      },
+    }),
+    [],
+  );
+}
+
+/**
  * A box around what the tooltip explains, which opens it: on the web, a mouse
  * resting on it for `delayDuration` or keyboard focus arriving inside it; on
  * any platform, a tap or click that nothing inside takes. A disabled control
  * takes no press, so a tap on it opens the tooltip; an enabled one keeps its
  * press. Its whole box takes the presses nothing inside takes, so in a
- * pressable row, a press there opens the tooltip instead of pressing the row.
+ * pressable row, a tap there opens the tooltip instead of pressing the row;
+ * on the web a mouse's click there presses the row, as on any text in it.
  * It closes as the mouse leaves (with a moment to reach the tooltip), as
  * focus leaves it, and on a press outside, Escape or the back button.
  *
@@ -300,8 +324,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
     useTooltip('Trigger');
   // A trigger gone mid-press holds the tooltip no longer.
   useEffect(() => pressEnded, [pressEnded]);
-  // The pointer whose press ends in the next click.
-  const pointer = useRef<string>(undefined);
+  const clicks = useClickPointer();
   const setRef = useCallback(
     (node: ComponentRef<typeof View> | null) => {
       anchor.current = node;
@@ -323,15 +346,13 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         },
         // The main button's press, which ends with a click.
         onPointerDown: (event) => {
-          pointer.current = event.nativeEvent.pointerType;
+          clicks.pressed(event);
           if (event.nativeEvent.button === 0) pressStarted();
         },
         // A tap opened the tooltip and presses nothing around it. A mouse, which
         // opens it by resting, clicks what is around it, as on any text there.
         onClick: (event) => {
-          // A click with no press before it (assistive tech) is no mouse's.
-          if (pointer.current !== 'mouse') endClick(event);
-          pointer.current = undefined;
+          if (!clicks.byMouse()) endClick(event);
         },
         // Focus moving to another control inside keeps it open.
         onBlur: (event) => {
@@ -405,8 +426,8 @@ function TooltipContent({
   const { open, anchor, spot, boxless, openNow, closeNow, closeAfterGrace } =
     useTooltip('Content');
   const { theme } = useTheme();
-  // The pointer pressing it: a mouse resting on it may click or select its text.
-  const pointer = useRef<string>(undefined);
+  // A mouse resting on it may click it, or select its text, and keep it.
+  const clicks = useClickPointer();
   // A trigger inside text has no box: only a tap gives it one to open beside.
   // Opened by `open` alone it would be an unplaced layer taking the next tap, so it waits.
   if (!open || (boxless && !spot)) return null;
@@ -419,14 +440,12 @@ function TooltipContent({
       onPointerLeave: (event) => {
         if (event.nativeEvent.pointerType === 'mouse') closeAfterGrace();
       },
-      onPointerDown: (event) => {
-        pointer.current = event.nativeEvent.pointerType;
-      },
+      onPointerDown: clicks.pressed,
     }),
     // A tap that nothing inside takes closes it.
     onStartShouldSetResponder: () => true,
     onResponderRelease: () => {
-      if (pointer.current !== 'mouse') closeNow();
+      if (!clicks.byMouse()) closeNow();
     },
   };
   return (

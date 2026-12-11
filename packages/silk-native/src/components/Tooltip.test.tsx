@@ -139,6 +139,7 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
       </Pressable>
     </SilkProvider>,
   );
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'touch', button: 0 });
   click(screen.getByText('12%'));
   expect(tip()?.textContent).toBe("Share of this week's orders");
   // A tap on the tooltip closes it and presses nothing, though React bubbles its
