@@ -49,6 +49,18 @@ export interface WebNode {
   readonly ownerDocument?: WebDocument;
 }
 
+/** Whether text inside `node` is selected (a mouse dragged across it), on the web. */
+export const selectsTextIn = (node: unknown): boolean => {
+  const selection = (
+    globalThis as {
+      getSelection?: () => { readonly isCollapsed: boolean; readonly anchorNode: unknown } | null;
+    }
+  ).getSelection?.();
+  return (
+    !!selection && !selection.isCollapsed && webNode(node).contains(webNode(selection.anchorNode))
+  );
+};
+
 /** `Node.DOCUMENT_POSITION_FOLLOWING`. */
 export const FOLLOWING = 4;
 

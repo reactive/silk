@@ -210,18 +210,35 @@ test('in a pressable row, a click on the trigger with no tap before it presses t
   expect(presses).toEqual([1, 1, 1, 1]);
 });
 
-test("in a pressable row, a mouse's click on the trigger presses the row and one on the tooltip keeps it", () => {
+test("in a pressable row, a mouse's click on the trigger presses the row and one on the tooltip closes it", () => {
   const presses: number[] = [];
   render(<Row presses={presses} />);
   // A mouse opens the tooltip by resting on the trigger, so its click there presses the row.
   fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 0 });
   click(screen.getByText('12%'));
   expect(presses).toEqual([1]);
-  // A mouse resting on the tooltip may click it (or select its text) and keep it.
+  // A mouse's click on the tooltip closes it and presses nothing under it.
   fireEvent.pointerDown(tip()!, { pointerType: 'mouse', button: 0 });
   click(tip()!);
-  expect(tip()).not.toBeNull();
+  expect(tip()).toBeNull();
   expect(presses).toEqual([1]);
+});
+
+/** A mouse dragging across the tooltip's text, which selects it, and its click. */
+function selectTextOf(element: HTMLElement) {
+  fireEvent.pointerDown(element, { pointerType: 'mouse', button: 0 });
+  document.getSelection()?.selectAllChildren(element);
+  click(element);
+}
+
+test("a mouse's click that selected the tooltip's text keeps it", () => {
+  const presses: number[] = [];
+  render(<Row presses={presses} />);
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 0 });
+  click(screen.getByText('12%'));
+  selectTextOf(tip()!);
+  expect(tip()).not.toBeNull();
+  document.getSelection()?.removeAllRanges();
 });
 
 test('in a link, a press on the trigger opens it and follows no link but its own', () => {
@@ -394,10 +411,13 @@ test('a press on the tooltip keeps it open as focus leaves the trigger, until it
   const go = screen.getByRole('button', { name: 'Go' });
   tabTo(go);
   expect(tip()).not.toBeNull();
-  // Its mousedown takes focus off the control to nothing; its click comes later.
+  // Its mousedown takes focus off the control to nothing; its click (here
+  // ending a text selection, which keeps it) comes later.
   fireEvent.pointerDown(tip()!, { pointerType: 'mouse', button: 0 });
   act(() => go.blur());
+  document.getSelection()?.selectAllChildren(tip()!);
   click(tip()!);
+  document.getSelection()?.removeAllRanges();
   expect(tip()).not.toBeNull();
   // A tap's mousedown does the same as the finger lifts; its click then closes it.
   act(() => go.focus());
@@ -406,6 +426,49 @@ test('a press on the tooltip keeps it open as focus leaves the trigger, until it
   expect(tip()).not.toBeNull();
   fireEvent.click(tip()!);
   expect(tip()).toBeNull();
+});
+
+test('focus a press moved into the tooltip goes back to the control inside the trigger as it closes', () => {
+  render(
+    <SilkProvider>
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          <Pressable accessibilityRole="button" accessibilityLabel="Go" />
+        </Tooltip.Trigger>
+        <Tooltip.Content>Starts the game</Tooltip.Content>
+      </Tooltip.Root>
+    </SilkProvider>,
+  );
+  const go = screen.getByRole('button', { name: 'Go' });
+  tabTo(go);
+  // A mouse's press on the tooltip focuses its layer.
+  const layer = tip()!.closest<HTMLElement>('[tabindex]')!;
+  act(() => layer.focus());
+  fireEvent.keyDown(layer, { key: 'Escape' });
+  expect(tip()).toBeNull();
+  expect(document.activeElement).toBe(go);
+});
+
+test('one tooltip shows at a time', () => {
+  render(
+    <SilkProvider>
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          <Text>12%</Text>
+        </Tooltip.Trigger>
+        <Tooltip.Content>Share of orders</Tooltip.Content>
+      </Tooltip.Root>
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          <Text>3 days</Text>
+        </Tooltip.Trigger>
+        <Tooltip.Content>Time to ship</Tooltip.Content>
+      </Tooltip.Root>
+    </SilkProvider>,
+  );
+  tapClick(screen.getByText('12%'));
+  tapClick(screen.getByText('3 days'));
+  expect(screen.getAllByRole('tooltip').map((t) => t.textContent)).toEqual(['Time to ship']);
 });
 
 test('a controlled owner that keeps it open is asked again on the next close', () => {

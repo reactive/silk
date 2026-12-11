@@ -33,6 +33,7 @@ import { useTheme } from '../theme/ThemeProvider.js';
 import {
   endClick,
   matchesFocusVisible,
+  selectsTextIn,
   WEB,
   type WebClickEvent,
   type WebFocusEvent,
@@ -96,6 +97,8 @@ interface TooltipContextValue {
 
 
 const TooltipContext = createContext<TooltipContextValue | null>(null);
+/** Closes the tooltip showing, wherever it is. */
+let closeShowing: (() => void) | undefined;
 /** The delay a `Tooltip.Provider` sets for the tooltips inside it. */
 const DelayContext = createContext(DELAY_MS);
 
@@ -219,6 +222,17 @@ function TooltipRoot({
     set(next);
     report?.(next);
   }, []);
+  // One tooltip shows at a time (a tap opening one and a mouse resting on
+  // another, on a touch laptop): the one opening closes the one showing.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    closeShowing?.();
+    closeShowing = close;
+    return () => {
+      if (closeShowing === close) closeShowing = undefined;
+    };
+  }, [open, setOpen]);
   // Asking for the state it is already in cancels a pending change and schedules
   // nothing: a mouse passing over opens nothing, and one coming back keeps it open.
   const later = useCallback(
@@ -449,7 +463,8 @@ export interface TooltipContentProps
  * A short line beside the trigger while open, on the floating layer
  * `Popover` uses: on the web it never takes focus and a mouse can move onto
  * it without closing it; on native it is a transparent Modal a tap anywhere
- * closes. A tap on it closes it on both; a mouse's click doesn't.
+ * closes. A tap on it closes it on both, as does a mouse's click on the web
+ * unless it selected the tooltip's text. One tooltip shows at a time.
  */
 function TooltipContent({
   side = 'top',
@@ -488,10 +503,10 @@ function TooltipContent({
         // The press holds it open until its click, as its mousedown takes
         // focus out of the trigger (see `pressStarted`).
         onPointerDown: pressStarted,
-        // A tap closes it once its click has landed here, so the click presses
-        // nothing that was under it.
-        onClick: () => {
-          if (clickedByTap()) closeNow();
+        // A click closes it once it has landed here, so it presses nothing
+        // that was under it; a mouse's that selected its text keeps it.
+        onClick: (event) => {
+          if (clickedByTap() || !selectsTextIn(event.currentTarget)) closeNow();
         },
       }
     : // A tap that nothing inside takes.
