@@ -261,12 +261,12 @@ test('back asks a kept-open layer again once another has opened over it and clos
 
 test('low in the window it opens above, placed in the window wherever the host lies', async () => {
   // As Android lays the host out: an empty box where the app's views end.
-  const host = new DOMRect(0, window.innerHeight, window.innerWidth, 0);
+  const hostBox = new DOMRect(0, window.innerHeight, window.innerWidth, 0);
   const surface = (element: HTMLElement) => !!element.querySelector(':scope > [role="tooltip"]');
   const rect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     if (this.dataset.testid === 'trigger') return new DOMRect(50, window.innerHeight - 60, 60, 20);
-    if (this.querySelector(':scope > * > [role="tooltip"]')) return host;
+    if (this.querySelector(':scope > * > [role="tooltip"]')) return hostBox;
     return rect.call(this);
   };
   // react-native-web's onLayout reads a view's size from these.
@@ -297,7 +297,7 @@ test('low in the window it opens above, placed in the window wherever the host l
     }
     // Above the trigger, by the offset, in the host's own coordinates.
     const above = window.innerHeight - 60 - 4 - 100;
-    expect(tip()!.parentElement!.style.top).toBe(`${above - host.y}px`);
+    expect(tip()!.parentElement!.style.top).toBe(`${above - hostBox.y}px`);
   } finally {
     HTMLElement.prototype.getBoundingClientRect = rect;
     for (const [name, size] of jsdomSizes) Object.defineProperty(HTMLElement.prototype, name, size);

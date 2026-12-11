@@ -19,7 +19,7 @@ class ResizeObserverStub {
     this.observed.delete(target);
   }
   disconnect(): void {
-    this.observed.clear();
+    resizeObservers.delete(this);
   }
 }
 

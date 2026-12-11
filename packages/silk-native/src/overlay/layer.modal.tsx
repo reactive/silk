@@ -54,8 +54,8 @@ export function FloatingLayer({
   const [failure, setFailure] = useState<{ readonly error: unknown }>();
   const origin = useSyncExternalStore(host.subscribe, host.origin);
   const { width, height } = useWindowDimensions();
-  const window = { x: 0, y: 0, width, height };
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, window, origin, options);
+  const windowBox = { x: 0, y: 0, width, height };
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, windowBox, origin, options);
   useDismissOnTurn(onDismiss);
   const surface = useRef<ComponentRef<typeof View>>(null);
   const element = bridge(
@@ -88,6 +88,7 @@ export function CatchingLayer({
   // measureInWindow's coordinates do (under the status bar unless the app is
   // edge-to-edge, which then lays the Modal out from the screen's top too).
   const [room, setRoom] = useState<Box>();
+  // The Modal's room is also where its surface's coordinates start.
   const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, room, options);
   useDismissOnTurn(onDismiss);
   const layer = (

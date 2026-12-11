@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { type ComponentRef, useRef, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { ScrollView, View } from 'react-native';
-import { setPrefersReducedMotion } from '../../../../test/rstest-setup';
+import { resizeObserved, setPrefersReducedMotion } from '../../../../test/rstest-setup';
 import { placeFloating } from '../overlay/place.js';
 import { type SilkDefaults, SilkProvider } from '../theme/SilkProvider.js';
 import { BaseDialog } from './Dialog/BaseDialog.js';
@@ -482,15 +482,6 @@ test('Popover closes when the window resizes', () => {
 });
 
 test('Popover re-places as its content resizes, on the side it took first', () => {
-  const observed: Array<() => void> = [];
-  const Observer = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = class {
-    constructor(callback: () => void) {
-      observed.push(callback);
-    }
-    observe() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
   const rect = HTMLElement.prototype.getBoundingClientRect;
   let layerHeight = 900;
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
@@ -505,10 +496,9 @@ test('Popover re-places as its content resizes, on the side it took first', () =
     // Too tall for either side: the roomier top, shrunk to the room there.
     expect(layer().style.top).toBe('8px');
     layerHeight = 100;
-    act(() => observed.forEach((callback) => callback()));
+    act(() => resizeObserved());
     expect(layer().style.top).toBe(`${700 - 4 - 100}px`);
   } finally {
-    globalThis.ResizeObserver = Observer;
     HTMLElement.prototype.getBoundingClientRect = rect;
   }
 });
