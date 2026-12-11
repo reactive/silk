@@ -155,7 +155,7 @@ function tapClick(element: HTMLElement, init?: object) {
   return fireEvent.click(element, init);
 }
 
-test('in a pressable row, a tap on the trigger opens it and presses nothing else', () => {
+test('in a pressable row, a tap on the trigger opens it and presses nothing else', async () => {
   const presses: number[] = [];
   render(<Row presses={presses} />);
   tapClick(screen.getByText('12%'));
@@ -173,6 +173,13 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
   tapClick(screen.getByText('12%'));
   expect(tip()).not.toBeNull();
   tapClick(screen.getByText('12%'));
+  expect(tip()).toBeNull();
+  expect(presses).toEqual([]);
+  // So does one whose press comes just after the last tap's click.
+  tapClick(screen.getByText('12%'));
+  tap(screen.getByText('12%'));
+  await tick();
+  fireEvent.click(screen.getByText('12%'));
   expect(tip()).toBeNull();
   expect(presses).toEqual([]);
   // The rest of the row keeps its press.

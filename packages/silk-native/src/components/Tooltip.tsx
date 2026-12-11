@@ -150,6 +150,7 @@ function TooltipRoot({
   const pressing = useRef(false);
   // Whether the press underway is a tap, until its click asks.
   const tapping = useRef(false);
+  const forgetTap = useRef<ReturnType<typeof setTimeout>>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The latest, for timers that fire after a render.
   const latest = useRef({ open, setUncontrolled, onOpenChange });
@@ -169,7 +170,7 @@ function TooltipRoot({
     // `onClick`, so it forgets the tap after them, in case none asks (the
     // click landed elsewhere, or a pressable inside took it).
     if (event?.type === 'click') {
-      setTimeout(() => {
+      forgetTap.current = setTimeout(() => {
         tapping.current = false;
       });
     } else {
@@ -183,6 +184,8 @@ function TooltipRoot({
     ({ nativeEvent }: WebPointerDownEvent) => {
       if (nativeEvent.button !== 0) return;
       pressing.current = true;
+      // A press is its own tap or not, whatever the last one's click left to forget.
+      clearTimeout(forgetTap.current);
       tapping.current = nativeEvent.pointerType !== 'mouse';
       // The page hears the press end wherever it does.
       for (const type of PRESS_ENDS) {
@@ -196,7 +199,13 @@ function TooltipRoot({
     tapping.current = false;
     return tap;
   }, []);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(forgetTap.current);
+    },
+    [],
+  );
 
   // A change made now supersedes one a timer was waiting to make.
   const setOpen = useCallback((next: boolean) => {
