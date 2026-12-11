@@ -74,10 +74,11 @@ interface TooltipContextValue {
    */
   readonly closeAfterGrace: () => void;
   /**
-   * A press inside the trigger, from its start to its end: its mousedown may
-   * move focus out (to the nearest focusable box around the part it landed
-   * on, such as a popover's surface), which mustn't close the tooltip the
-   * press opens. A touch's mousedown comes only after the finger lifts.
+   * A main-button press on the trigger or the tooltip, from its pointerdown
+   * to its click: its mousedown may move focus out of the trigger (to the
+   * nearest focusable box around the part it landed on, such as a popover's
+   * surface), which mustn't close the tooltip before its click decides. A
+   * tap's mousedown comes as the finger lifts, still inside the press.
    */
   readonly pressStarted: () => void;
   readonly pressEnded: () => void;
@@ -444,8 +445,8 @@ function TooltipContent({
         onPointerLeave: (event) => {
           if (event.nativeEvent.pointerType === 'mouse') closeAfterGrace();
         },
-        // Its mousedown (a tap's comes as the finger lifts) can take focus
-        // off the trigger to nothing: the press holds it open until its click.
+        // The press holds it open until its click, as its mousedown takes
+        // focus out of the trigger (see `pressStarted`).
         onPointerDown: (event) => {
           if (clicks.pressed(event)) pressStarted();
         },
