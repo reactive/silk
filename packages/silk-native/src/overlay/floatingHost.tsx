@@ -67,6 +67,7 @@ interface HostState {
 
 export function createWindowHost(): WindowHost {
   let state: HostState = { layers: new Map(), frame: undefined };
+  // The layer back asked to close last: if its owner keeps it open, the next back goes on.
   let asked: string | undefined;
   const listeners = new Set<() => void>();
   const update = (next: Partial<HostState>) => {

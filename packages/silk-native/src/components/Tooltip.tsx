@@ -58,7 +58,10 @@ const PRESS_ENDS = ['click', 'contextmenu', 'pointercancel', 'pointerdown'] as c
 
 interface TooltipContextValue {
   readonly open: boolean;
+  /** The view it opens beside: the Root's `anchor`, else its trigger's box. */
   readonly anchor: RefObject<ComponentRef<typeof View> | null>;
+  /** Its trigger's box, which the trigger keeps. */
+  readonly triggerBox: RefObject<ComponentRef<typeof View> | null>;
   /** Where a trigger with no box of its own was tapped: the box it opens beside. */
   readonly spot: Box | undefined;
   /** Whether its trigger has no box of its own (a span inside text), so only a tap places it. */
@@ -283,7 +286,7 @@ function TooltipRoot({
     [setOpen, later, delayDuration, closeNow, pressStarted, pressEnded, clickedByTap],
   );
   const value = useMemo(
-    () => ({ open, anchor, spot, boxless, setBoxless, ...actions }),
+    () => ({ open, anchor, triggerBox, spot, boxless, setBoxless, ...actions }),
     [open, anchor, spot, boxless, actions],
   );
   return <TooltipContext.Provider value={value}>{children}</TooltipContext.Provider>;
@@ -349,14 +352,15 @@ function TooltipTrigger(props: TooltipTriggerProps): JSX.Element {
  * and a span keeps to the line.
  */
 function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Element {
-  const { anchor, openAt, closeNow, pressIn, toggleAtRelease, setBoxless } = useTooltip('Trigger');
+  const { triggerBox, openAt, closeNow, pressIn, toggleAtRelease, setBoxless } =
+    useTooltip('Trigger');
   const setRef = useCallback(
     (node: ComponentRef<typeof RNText> | null) => {
       // A touch on it is its own, not one outside that closes the tooltip.
-      anchor.current = node as ComponentRef<typeof View> | null;
+      triggerBox.current = node as ComponentRef<typeof View> | null;
       assignRef(ref as Ref<ComponentRef<typeof RNText>>, node);
     },
-    [anchor, ref],
+    [triggerBox, ref],
   );
   const { theme } = useTheme();
   // Tells the Root this trigger has no box of its own.
@@ -398,7 +402,7 @@ function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Eleme
 /** The trigger anywhere else: a box. */
 function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Element {
   const {
-    anchor,
+    triggerBox,
     openNow,
     openAfterDelay,
     closeNow,
@@ -413,10 +417,10 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
   useEffect(() => pressEnded, [pressEnded]);
   const setRef = useCallback(
     (node: ComponentRef<typeof View> | null) => {
-      anchor.current = node;
+      triggerBox.current = node;
       assignRef(ref, node);
     },
-    [anchor, ref],
+    [triggerBox, ref],
   );
   const web: WithWebClick<WebHandlers> | undefined = WEB
     ? {
@@ -446,7 +450,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         // Focus moving to another control inside keeps it open.
         onBlur: (event) => {
           const { relatedTarget } = event.nativeEvent as unknown as WebFocusEvent;
-          const box = anchor.current;
+          const box = triggerBox.current;
           // No box: the trigger is unmounting while it has focus.
           if (!relatedTarget || !box || !webNode(box).contains(relatedTarget)) closeNow();
         },

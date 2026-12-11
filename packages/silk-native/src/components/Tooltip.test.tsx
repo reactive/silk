@@ -1,6 +1,6 @@
 import { expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { type ComponentRef, useRef } from 'react';
+import { type ComponentRef, type RefObject, useRef } from 'react';
 import { Text as RNText, type View } from 'react-native';
 import { SilkProvider } from '../theme/SilkProvider.js';
 import { Field } from './Field.js';
@@ -388,6 +388,30 @@ test('with an anchor and no trigger, it opens beside the anchor by `open` alone'
   expect(asks).toEqual([]);
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(asks).toEqual([false]);
+});
+
+test("a trigger beside an anchor leaves the anchor's ref to its owner", () => {
+  let row: RefObject<ComponentRef<typeof View> | null> | undefined;
+  function Row() {
+    row = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <>
+        <Pressable ref={row} accessibilityRole="button" accessibilityLabel="Order 12" />
+        <Tooltip.Root anchor={row}>
+          <Tooltip.Trigger testID="trigger">
+            <Text>3 days</Text>
+          </Tooltip.Trigger>
+          <Tooltip.Content>Ships in 3 days</Tooltip.Content>
+        </Tooltip.Root>
+      </>
+    );
+  }
+  render(
+    <SilkProvider>
+      <Row />
+    </SilkProvider>,
+  );
+  expect(row?.current).toBe(screen.getByRole('button', { name: 'Order 12' }));
 });
 
 test('a press on a part inside that takes no focus keeps it open, however long it is held', () => {
