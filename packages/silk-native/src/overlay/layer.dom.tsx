@@ -20,7 +20,7 @@ import {
   type FloatingLayerProps,
   withAnchor,
 } from './layer.js';
-import { OWN_PRESSES } from '../web/host.js';
+import { PRESSES_STAY_INSIDE } from '../web/host.js';
 import { type FloatingSide, type Placement, placeFloating, placedStyle } from './place.js';
 
 /**
@@ -159,8 +159,7 @@ export function FloatingLayer({
           if (onAnchor(event.target)) event.preventDefault();
         }}
         onDismiss={onDismiss}
-        // Out of the portal, a click would press a pressable around its owner.
-        {...OWN_PRESSES}
+        {...PRESSES_STAY_INSIDE}
         style={{ ...styles.layer, ...(place ? placedStyle(place) : styles.unplaced) }}
       >
         {children}

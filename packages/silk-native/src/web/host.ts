@@ -25,6 +25,7 @@ export interface WebKeyDownEvent {
   /** The element whose handler hears it. */
   readonly currentTarget?: unknown;
   preventDefault(): void;
+  stopPropagation(): void;
   /** Whether a handler that heard it first called `preventDefault()`. */
   isDefaultPrevented?(): boolean;
 }
@@ -74,16 +75,39 @@ export interface WebClickEvent {
   preventDefault(): void;
 }
 
+const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
+
 /**
- * Spread on a view whose presses are its own (a tooltip's trigger, a floating
- * layer, a dialog) so none presses a pressable around it, on the web, where
- * react-native-web presses on the click. A click bubbles past whatever took
- * the press, and out of a portal into its owner's tree; a pressable inside
- * still takes its own press, as it stops its click first. Nothing on native,
- * where only the view that takes the responder presses.
+ * On the web, react-native-web presses a pressable on the click, which
+ * bubbles past whatever took the press. Spread on a view that takes presses
+ * itself (a tooltip's trigger) so its press ends there, as a pressable's does:
+ * a pressable inside still takes its own, as it stops its click first.
+ * Nothing on native, where only the view that takes the responder presses.
+ * A listener on the page that must hear these clicks listens in the capture
+ * phase, as `swallowDragClick` does.
  */
-export const OWN_PRESSES: { readonly onClick: (event: WebClickEvent) => void } | undefined = WEB
-  ? { onClick: (event) => event.stopPropagation() }
+export const PRESS_ENDS_HERE: { readonly onClick: typeof stop } | undefined = WEB
+  ? { onClick: stop }
+  : undefined;
+
+/** The keys react-native-web presses on. */
+const PRESS_KEYS: ReadonlySet<string> = new Set(['Enter', ' ', 'Spacebar']);
+
+/**
+ * Spread on the root of a portal (a floating layer, a dialog): React bubbles
+ * its events out into the tree of whatever rendered it, so a click or an
+ * Enter or Space inside it (react-native-web presses on either) would press
+ * a pressable around its owner, such as the list row that opened it.
+ */
+export const PRESSES_STAY_INSIDE:
+  | { readonly onClick: typeof stop; readonly onKeyDown: (event: WebKeyDownEvent) => void }
+  | undefined = WEB
+  ? {
+      onClick: stop,
+      onKeyDown: (event) => {
+        if (PRESS_KEYS.has(event.nativeEvent.key)) event.stopPropagation();
+      },
+    }
   : undefined;
 
 /** The page's `document`: what listening on it, and finding focus, take. */

@@ -107,7 +107,7 @@ dialogTest('Dialog placement comes from the prop, else SilkDefaults, else center
   expect(sheet({ placement: 'center', defaults: { Dialog: { placement: 'bottom' } } })).toBe(false);
 });
 
-dialogTest('A press in a Dialog opened from a pressable row presses nothing outside it', () => {
+dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing outside it', () => {
   const presses: number[] = [];
   render(
     <SilkProvider theme={theme}>
@@ -115,6 +115,7 @@ dialogTest('A press in a Dialog opened from a pressable row presses nothing outs
         <BaseDialog.Root open onOpenChange={() => {}}>
           <BaseDialog.Content>
             <BaseDialog.Title>Message</BaseDialog.Title>
+            <View focusable testID="body" />
           </BaseDialog.Content>
         </BaseDialog.Root>
       </Pressable>
@@ -122,6 +123,11 @@ dialogTest('A press in a Dialog opened from a pressable row presses nothing outs
   );
   // React bubbles the click out of the Modal's portal to the row that renders the dialog.
   fireEvent.click(screen.getByText('Message'));
+  // And Enter, which react-native-web presses on from any focused element.
+  const body = screen.getByTestId('body');
+  act(() => body.focus());
+  fireEvent.keyDown(body, { key: 'Enter' });
+  fireEvent.keyUp(body, { key: 'Enter' });
   expect(presses).toEqual([]);
 });
 
