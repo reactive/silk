@@ -68,11 +68,23 @@ export interface WebKeyEvent {
   readonly defaultPrevented: boolean;
 }
 
-/** A click as the page's listeners get it. */
+/** A click, as the page's listeners and react-native-web's `onClick` get it. */
 export interface WebClickEvent {
   stopPropagation(): void;
   preventDefault(): void;
 }
+
+/**
+ * Spread on a view whose presses are its own (a tooltip's trigger, a floating
+ * layer, a dialog) so none presses a pressable around it, on the web, where
+ * react-native-web presses on the click. A click bubbles past whatever took
+ * the press, and out of a portal into its owner's tree; a pressable inside
+ * still takes its own press, as it stops its click first. Nothing on native,
+ * where only the view that takes the responder presses.
+ */
+export const OWN_PRESSES: { readonly onClick: (event: WebClickEvent) => void } | undefined = WEB
+  ? { onClick: (event) => event.stopPropagation() }
+  : undefined;
 
 /** The page's `document`: what listening on it, and finding focus, take. */
 export interface WebDocument {

@@ -125,12 +125,12 @@ test('an enabled control keeps its press', () => {
 });
 
 test('in a pressable row, a press on the trigger opens it and presses nothing else', () => {
-  const presses: string[] = [];
+  const presses: number[] = [];
   render(
     <SilkProvider>
-      <Pressable accessibilityRole="button" accessibilityLabel="Apple" onPress={() => presses.push('row')}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Apple" onPress={() => presses.push(1)}>
         <Tooltip.Root>
-          <Tooltip.Trigger testID="trigger">
+          <Tooltip.Trigger>
             <Text>12%</Text>
           </Tooltip.Trigger>
           <Tooltip.Content>Share of this week's orders</Tooltip.Content>
@@ -140,10 +140,12 @@ test('in a pressable row, a press on the trigger opens it and presses nothing el
   );
   click(screen.getByText('12%'));
   expect(tip()?.textContent).toBe("Share of this week's orders");
+  // Nor does one on the tooltip, though React bubbles its click out of the portal to the row.
+  click(tip()!);
   expect(presses).toEqual([]);
   // The rest of the row keeps its press.
   click(screen.getByRole('button', { name: 'Apple' }));
-  expect(presses).toEqual(['row']);
+  expect(presses).toEqual([1]);
 });
 
 test("an enabled field's label keeps its press, and a disabled one's opens it", async () => {

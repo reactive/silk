@@ -2,4 +2,4 @@
 "@reactive/silk-native": patch
 ---
 
-On the web, a press on a `Tooltip.Trigger` inside a pressable (a list row that opens on press) opened the tooltip and also pressed the row, because react-native-web presses on the click, which bubbled past the trigger. The trigger now stops the click of a press that nothing inside it took, so it opens the tooltip and nothing else, as on native. A pressable inside the trigger still takes its own press.
+On the web, a tap on a `Tooltip.Trigger`, an open tooltip or popover, or a `Dialog` no longer also presses a pressable around it (such as the list row that renders it). It presses only what it lands on, as on native.

@@ -107,6 +107,24 @@ dialogTest('Dialog placement comes from the prop, else SilkDefaults, else center
   expect(sheet({ placement: 'center', defaults: { Dialog: { placement: 'bottom' } } })).toBe(false);
 });
 
+dialogTest('A press in a Dialog opened from a pressable row presses nothing outside it', () => {
+  const presses: number[] = [];
+  render(
+    <SilkProvider theme={theme}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Inbox" onPress={() => presses.push(1)}>
+        <BaseDialog.Root open onOpenChange={() => {}}>
+          <BaseDialog.Content>
+            <BaseDialog.Title>Message</BaseDialog.Title>
+          </BaseDialog.Content>
+        </BaseDialog.Root>
+      </Pressable>
+    </SilkProvider>,
+  );
+  // React bubbles the click out of the Modal's portal to the row that renders the dialog.
+  fireEvent.click(screen.getByText('Message'));
+  expect(presses).toEqual([]);
+});
+
 function DialogWithPopover({
   open = true,
   popoverOpen = true,

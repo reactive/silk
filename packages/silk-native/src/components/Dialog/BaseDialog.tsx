@@ -29,7 +29,7 @@ import { mapDialogStyle } from '../../styles/mappers/overlay.js';
 import { useMotionPreference } from '../../styles/useReducedMotion.js';
 import { useComponentDefaults } from '../../theme/SilkProvider.js';
 import { useTheme } from '../../theme/ThemeProvider.js';
-import { WEB, webDocument, type WebKeyEvent } from '../../web/host.js';
+import { OWN_PRESSES, WEB, webDocument, type WebKeyEvent } from '../../web/host.js';
 import { Heading, type HeadingProps } from '../Heading.js';
 
 interface DialogContextValue {
@@ -199,7 +199,8 @@ export function DialogShell({
       {...rnwAttrs({ 'aria-labelledby': titled ? titleId : undefined })}
     >
       <GestureRoot>
-        <View style={veil}>
+        {/* Out of the Modal's portal, a click would press a pressable around the dialog's owner. */}
+        <View style={veil} {...OWN_PRESSES}>
           {/*
            * A press on the veil closes it. Not a button: react-native-web's focus
            * trap focuses the first focusable element, which must be the panel's.
