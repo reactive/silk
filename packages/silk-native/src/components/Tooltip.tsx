@@ -33,6 +33,7 @@ import { useTheme } from '../theme/ThemeProvider.js';
 import {
   matchesFocusVisible,
   WEB,
+  type WebClickEvent,
   type WebFocusEvent,
   webDocument,
   webNode,
@@ -219,6 +220,11 @@ type WebHandlers =
   | 'onBlur';
 type TriggerHandlers = WebHandlers | 'onStartShouldSetResponder' | 'onResponderRelease';
 
+/** react-native-web's `onClick`, which React Native's View types lack. */
+interface WebClick {
+  readonly onClick: (event: WebClickEvent) => void;
+}
+
 export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | TriggerHandlers> {
   readonly ref?: Ref<ComponentRef<typeof View>>;
   readonly children?: ReactNode;
@@ -303,7 +309,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
     },
     [anchor, ref],
   );
-  const web: Pick<ViewProps, WebHandlers> | undefined = WEB
+  const web: (Pick<ViewProps, WebHandlers> & WebClick) | undefined = WEB
     ? {
         onPointerEnter: (event) => {
           if (event.nativeEvent.pointerType === 'mouse') openAfterDelay();
@@ -326,6 +332,10 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
           // No box: the trigger is unmounting while it has focus.
           if (!relatedTarget || !box || !webNode(box).contains(relatedTarget)) closeNow();
         },
+        // react-native-web presses on the click, which bubbles whoever took the
+        // press: one nothing inside took (a pressable stops its own) opened this
+        // tooltip, so it presses nothing around it either.
+        onClick: (event: WebClickEvent) => event.stopPropagation(),
       }
     : undefined;
 

@@ -4,6 +4,7 @@ import { SilkProvider } from '../theme/SilkProvider.js';
 import { Field } from './Field.js';
 import { Pressable } from './Pressable.js';
 import { Switch } from './Switch.js';
+import { Text } from './Text.js';
 import { Tooltip } from './Tooltip.js';
 
 /** Lets Radix register its outside-press listener, which it defers a tick. */
@@ -121,6 +122,28 @@ test('an enabled control keeps its press', () => {
   act(() => go.focus());
   expect(presses).toEqual([1]);
   expect(tip()).toBeNull();
+});
+
+test('in a pressable row, a press on the trigger opens it and presses nothing else', () => {
+  const presses: string[] = [];
+  render(
+    <SilkProvider>
+      <Pressable accessibilityRole="button" accessibilityLabel="Apple" onPress={() => presses.push('row')}>
+        <Tooltip.Root>
+          <Tooltip.Trigger testID="trigger">
+            <Text>12%</Text>
+          </Tooltip.Trigger>
+          <Tooltip.Content>Share of this week's orders</Tooltip.Content>
+        </Tooltip.Root>
+      </Pressable>
+    </SilkProvider>,
+  );
+  click(screen.getByText('12%'));
+  expect(tip()?.textContent).toBe("Share of this week's orders");
+  expect(presses).toEqual([]);
+  // The rest of the row keeps its press.
+  click(screen.getByRole('button', { name: 'Apple' }));
+  expect(presses).toEqual(['row']);
 });
 
 test("an enabled field's label keeps its press, and a disabled one's opens it", async () => {
