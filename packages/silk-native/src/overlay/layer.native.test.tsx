@@ -1,7 +1,7 @@
 import { createTheme } from '@reactive/silk-core';
 import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { type ComponentRef, type JSX, useRef, useState } from 'react';
+import { Component, type ComponentRef, type JSX, type ReactNode, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { setPrefersReducedMotion } from '../../../../test/rstest-setup';
 import * as host from '../web/host.js' with { rstest: 'importActual' };
@@ -9,6 +9,8 @@ import * as host from '../web/host.js' with { rstest: 'importActual' };
 // Native's layers and its trigger, drawn through react-native-web: the layer
 // is chosen as on native, and the components take presses as they do there.
 rs.mock('#floating-layer', () => rs.requireActual('./layer.modal.tsx'));
+rs.mock('#floating-window', () => rs.requireActual('./floatingHost.tsx'));
+rs.mock('#window-modal', () => rs.requireActual('./WindowModal.tsx'));
 rs.mock('../web/host.js', () => ({ ...host, WEB: false }));
 // React Native's text context, which react-native-web lacks.
 rs.mock('../components/inText.js', () => ({ useInText: () => false }));
@@ -19,6 +21,7 @@ const { Pressable } = await import('../components/Pressable.js');
 const { Text } = await import('../components/Text.js');
 const { Tooltip } = await import('../components/Tooltip.js');
 const { SilkProvider } = await import('../theme/SilkProvider.js');
+const { ThemeProvider } = await import('../theme/ThemeProvider.js');
 
 // react-native-web's BackHandler only warns; each test that hears back stands in its own.
 beforeEach(() => {
@@ -205,6 +208,94 @@ test("Android's back closes the tooltip first, and is left to the app once it ha
   expect(handled).toBe(true);
   expect(tip()).toBeNull();
   expect(handlers).toHaveLength(0);
+});
+
+test('back closes a tooltip its owner keeps open once, then goes on to the dialog', () => {
+  setPrefersReducedMotion(true);
+  const closes: number[] = [];
+  render(
+    <SilkProvider>
+      <BaseDialog.Root open onOpenChange={() => closes.push(1)}>
+        <BaseDialog.Content>
+          <BaseDialog.Title>Shipping</BaseDialog.Title>
+          <Tooltip.Root open>
+            <Tooltip.Trigger>
+              <Text>3 days</Text>
+            </Tooltip.Trigger>
+            <Tooltip.Content>Time to ship</Tooltip.Content>
+          </Tooltip.Root>
+        </BaseDialog.Content>
+      </BaseDialog.Root>
+    </SilkProvider>,
+  );
+  const escape = () => {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.keyUp(document.activeElement ?? document.body, { key: 'Escape' });
+  };
+  escape();
+  expect(tip()).not.toBeNull();
+  expect(closes).toEqual([]);
+  escape();
+  expect(closes).toEqual([1]);
+});
+
+test('under a ThemeProvider alone, its tooltips open in the root host', () => {
+  render(
+    <ThemeProvider>
+      <Row presses={[]} />
+    </ThemeProvider>,
+  );
+  tapOwn(screen.getByTestId('trigger'));
+  expect(tip()?.textContent).toBe('Time to ship');
+});
+
+test('what its content throws is caught around where it opened', () => {
+  // React reports the caught error; this test expects it.
+  rs.spyOn(console, 'error').mockImplementation(() => {});
+  class Boundary extends Component<{ readonly children: ReactNode }, { readonly caught: boolean }> {
+    override state = { caught: false };
+    static getDerivedStateFromError() {
+      return { caught: true };
+    }
+    override render() {
+      return this.state.caught ? <Text>Caught</Text> : this.props.children;
+    }
+  }
+  function Broken(): JSX.Element {
+    throw new Error('no ship date');
+  }
+  render(
+    <SilkProvider>
+      <Boundary>
+        <Tooltip.Root defaultOpen>
+          <Tooltip.Trigger>
+            <Text>3 days</Text>
+          </Tooltip.Trigger>
+          <Tooltip.Content>
+            <Broken />
+          </Tooltip.Content>
+        </Tooltip.Root>
+      </Boundary>
+    </SilkProvider>,
+  );
+  expect(screen.getByText('Caught')).toBeTruthy();
+  expect(tip()).toBeNull();
+});
+
+test('a press on the trigger that turns into a scroll closes it', () => {
+  render(
+    <SilkProvider>
+      <Row presses={[]} />
+    </SilkProvider>,
+  );
+  const trigger = screen.getByTestId('trigger');
+  tapOwn(trigger);
+  const { left, top } = trigger.getBoundingClientRect();
+  const touch = { identifier: 0, target: trigger, pageX: left, pageY: top, force: 1 };
+  fireEvent.touchStart(trigger, { touches: [touch], changedTouches: [touch] });
+  // The list around it takes the touch over as it scrolls.
+  fireEvent.touchCancel(trigger, { touches: [], changedTouches: [touch] });
+  expect(tip()).toBeNull();
 });
 
 test('a nested theme draws its tooltips in that theme, in the host at the root', () => {

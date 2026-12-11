@@ -32,6 +32,14 @@
       "react-native": "./dist/overlay/layer.modal.js",
       "default": "./dist/overlay/layer.dom.js"
     },
+    "#floating-window": {
+      "react-native": "./dist/overlay/floatingHost.js",
+      "default": "./dist/overlay/floatingHost.dom.js"
+    },
+    "#window-modal": {
+      "react-native": "./dist/overlay/WindowModal.js",
+      "default": "./dist/overlay/WindowModal.dom.js"
+    },
     "#in-text": {
       "react-native": "./dist/components/inText.js",
       "default": "./dist/components/inText.dom.js"

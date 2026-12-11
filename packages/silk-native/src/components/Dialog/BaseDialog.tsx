@@ -15,16 +15,13 @@ import {
   useState,
 } from 'react';
 import {
-  Modal,
   type StyleProp,
   StyleSheet,
   View,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
-import { LayerWindow } from '#floating-layer';
-import { createLayerHost } from '../../overlay/floatingHost.js';
-import { GestureRoot } from '../../overlay/GestureRoot.js';
+import { WindowModal } from '#window-modal';
 import { FLOATING_Z_INDEX, FloatingHostContext } from '../../overlay/layer.js';
 import { rnwAttrs } from '../../styles/a11yProps.js';
 import { mapDialogStyle } from '../../styles/mappers/overlay.js';
@@ -189,46 +186,34 @@ export function DialogShell({
   const takeEscape = useTakenEscape(open);
   // State, not a ref, so a layer already open inside re-renders into it once it mounts.
   const [floatingHost, setFloatingHost] = useState<ComponentRef<typeof View> | null>(null);
-  // Native: the tooltips inside draw in the Modal's window, and back closes them first.
-  const [layers] = useState(createLayerHost);
   const modal = (
-    <Modal
+    <WindowModal
       visible={visible}
       transparent
       statusBarTranslucent
       animationType={animationType}
       onRequestClose={() => {
-        if (!takeEscape() && !layers.dismissTop()) onClose();
+        if (!takeEscape()) onClose();
       }}
       {...rnwAttrs({ 'aria-labelledby': titled ? titleId : undefined })}
     >
-      <GestureRoot>
-        <LayerWindow host={layers}>
-          <View style={veil}>
-            {/*
-             * A press on the veil closes it. Not a button: react-native-web's focus
-             * trap focuses the first focusable element, which must be the panel's.
-             */}
-            <Catcher
-              style={[StyleSheet.absoluteFill, catcher]}
-              onStartShouldSetResponder={() => true}
-              onResponderRelease={onClose}
-            />
-            <FloatingHostContext.Provider value={floatingHost}>
-              {children}
-            </FloatingHostContext.Provider>
-          </View>
-          {/* After the veil, so the layers in it paint over the panel. Native hosts its own (`LayerWindow`). */}
-          {WEB ? (
-            <View
-              ref={setFloatingHost}
-              pointerEvents="box-none"
-              style={dialogShellStyles.floatingHost}
-            />
-          ) : null}
-        </LayerWindow>
-      </GestureRoot>
-    </Modal>
+      <View style={veil}>
+        {/*
+         * A press on the veil closes it. Not a button: react-native-web's focus
+         * trap focuses the first focusable element, which must be the panel's.
+         */}
+        <Catcher
+          style={[StyleSheet.absoluteFill, catcher]}
+          onStartShouldSetResponder={() => true}
+          onResponderRelease={onClose}
+        />
+        <FloatingHostContext.Provider value={floatingHost}>{children}</FloatingHostContext.Provider>
+      </View>
+      {/* After the veil, so the layers in it paint over the panel. Native's draw in the Modal's window. */}
+      {WEB ? (
+        <View ref={setFloatingHost} pointerEvents="box-none" style={dialogShellStyles.floatingHost} />
+      ) : null}
+    </WindowModal>
   );
   // The Modal's portal, wrapped where it sits in the tree, so presses inside
   // it (on the focus trap's own box too, focused when nothing inside can be)

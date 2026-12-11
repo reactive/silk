@@ -71,6 +71,10 @@ interface TooltipContextValue {
   readonly openAfterDelay: () => void;
   /** Closes it, unless a press inside the trigger is underway. */
   readonly closeNow: () => void;
+  /** As a press on the trigger starts: notes whether it is open, which that press's tap toggles. */
+  readonly pressIn: () => void;
+  /** As a press on the trigger ends in a tap: closes it if open as the press began, else `openIt`. */
+  readonly toggleAtRelease: (openIt?: () => void) => void;
   /**
    * Closes it after a pointer's moment to reach the tooltip, unless something
    * changes it first. Not held by a press: a mouse leaving ends its hover.
@@ -151,6 +155,7 @@ function TooltipRoot({
   // sees, so it is dropped while rendering), and a later open alone has none.
   if (!open && spot) setSpot(undefined);
   const pressing = useRef(false);
+  const openAtPress = useRef(false);
   // Whether the press underway is a tap, until its click asks.
   const tapping = useRef(false);
   const forgetTap = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -222,17 +227,22 @@ function TooltipRoot({
     set(next);
     report?.(next);
   }, []);
+  // A press holds it open until its click, so the click lands on it.
+  const closeNow = useCallback(() => {
+    if (!pressing.current) setOpen(false);
+  }, [setOpen]);
   // One tooltip shows at a time (a tap opening one and a mouse resting on
-  // another, on a touch laptop): the one opening closes the one showing.
+  // another, on a touch laptop): the one opening closes the one showing, or
+  // one a press holds once that press's click closes it.
   useEffect(() => {
     if (!open) return;
-    const close = () => setOpen(false);
+    const close = closeNow;
     closeShowingTooltip?.();
     closeShowingTooltip = close;
     return () => {
       if (closeShowingTooltip === close) closeShowingTooltip = undefined;
     };
-  }, [open, setOpen]);
+  }, [open, closeNow]);
   // Asking for the state it is already in cancels a pending change and schedules
   // nothing: a mouse passing over opens nothing, and one coming back keeps it open.
   const later = useCallback(
@@ -254,15 +264,17 @@ function TooltipRoot({
         setOpen(true);
       },
       openAfterDelay: () => later(true, delayDuration),
-      closeNow: () => {
-        if (!pressing.current) setOpen(false);
+      closeNow,
+      pressIn: () => {
+        openAtPress.current = latest.current.open;
       },
+      toggleAtRelease: (openIt?: () => void) => (openAtPress.current ? closeNow() : openIt?.()),
       closeAfterGrace: () => later(false, LEAVE_GRACE_MS),
       pressStarted,
       pressEnded,
       clickedByTap,
     }),
-    [setOpen, later, delayDuration, pressStarted, pressEnded, clickedByTap],
+    [setOpen, later, delayDuration, closeNow, pressStarted, pressEnded, clickedByTap],
   );
   const value = useMemo(
     () => ({ open, anchor, spot, boxless, setBoxless, ...actions }),
@@ -282,7 +294,8 @@ type TriggerHandlers =
   | WebHandlers
   | 'onStartShouldSetResponder'
   | 'onResponderGrant'
-  | 'onResponderRelease';
+  | 'onResponderRelease'
+  | 'onResponderTerminate';
 /** Some View handlers, and react-native-web's `onClick`, which React Native's types lack. */
 type WithWebClick<Handlers extends keyof ViewProps> = Pick<ViewProps, Handlers> & {
   onClick?(event: WebClickEvent): void;
@@ -330,9 +343,7 @@ function TooltipTrigger(props: TooltipTriggerProps): JSX.Element {
  * and a span keeps to the line.
  */
 function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Element {
-  const { open, anchor, openAt, closeNow, setBoxless } = useTooltip('Trigger');
-  // Whether the press began on an open tooltip, which its tap then closes.
-  const openAtPress = useRef(false);
+  const { anchor, openAt, closeNow, pressIn, toggleAtRelease, setBoxless } = useTooltip('Trigger');
   const setRef = useCallback(
     (node: ComponentRef<typeof RNText> | null) => {
       // A touch on it is its own, not one outside that closes the tooltip.
@@ -356,21 +367,22 @@ function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Eleme
       // A View's and a Text's refs are the same host node on native.
       ref={setRef}
       {...(rest as RNTextProps)}
-      onPressIn={() => {
-        openAtPress.current = open;
-      }}
+      onPressIn={pressIn}
       onPress={({ nativeEvent: { pageX, pageY, locationY } }) =>
-        openAtPress.current
-          ? closeNow()
-          : // Lines stack from the text's top, so the tap's height in the text
-            // (locationY) past a whole number of lines is how far into its line it landed.
-            openAt({
-              x: pageX,
-              y: pageY - (lineHeight ? locationY % lineHeight : 0),
-              width: 0,
-              height: lineHeight,
-            })
+        toggleAtRelease(() =>
+          // Lines stack from the text's top, so the tap's height in the text
+          // (locationY) past a whole number of lines is how far into its line it landed.
+          openAt({
+            x: pageX,
+            y: pageY - (lineHeight ? locationY % lineHeight : 0),
+            width: 0,
+            height: lineHeight,
+          }),
+        )
       }
+      // A press that turned into a scroll moves the line from under an open
+      // tooltip. A pressable Text hears it, though its types leave it out.
+      {...({ onResponderTerminate: closeNow } as RNTextProps)}
     >
       {children}
     </RNText>
@@ -380,11 +392,12 @@ function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Eleme
 /** The trigger anywhere else: a box. */
 function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Element {
   const {
-    open,
     anchor,
     openNow,
     openAfterDelay,
     closeNow,
+    pressIn,
+    toggleAtRelease,
     closeAfterGrace,
     pressStarted,
     pressEnded,
@@ -392,8 +405,6 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
   } = useTooltip('Trigger');
   // A trigger gone mid-press holds the tooltip no longer.
   useEffect(() => pressEnded, [pressEnded]);
-  // Whether the press began on an open tooltip, which its tap then closes.
-  const openAtPress = useRef(false);
   const setRef = useCallback(
     (node: ComponentRef<typeof View> | null) => {
       anchor.current = node;
@@ -413,8 +424,9 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         onFocus: (event) => {
           if (matchesFocusVisible(webNode(event.target))) openNow();
         },
+        // Heard even when a control inside takes the press.
         onPointerDown: (event) => {
-          openAtPress.current = open;
+          pressIn();
           pressStarted(event);
         },
         // A tap opens the tooltip (or closes it, as on native) and presses
@@ -423,7 +435,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         onClick: (event) => {
           if (!clickedByTap()) return;
           endClick(event);
-          if (openAtPress.current) closeNow();
+          toggleAtRelease();
         },
         // Focus moving to another control inside keeps it open.
         onBlur: (event) => {
@@ -442,11 +454,13 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
       {...web}
       // Asked last, after everything inside: only a press nothing inside takes reaches it.
       onStartShouldSetResponder={() => true}
-      // On native a tap on it closes it if open (the web's tap closes it on its click).
-      onResponderGrant={() => {
-        if (!WEB) openAtPress.current = open;
-      }}
-      onResponderRelease={() => (!WEB && openAtPress.current ? closeNow() : openNow())}
+      // A tap on it opens it, or closes it if open. The press holds it open
+      // on the web, where its click closes it (above).
+      onResponderGrant={pressIn}
+      onResponderRelease={() => toggleAtRelease(openNow)}
+      // A press that turned into a scroll moves it from under an open tooltip
+      // (the web closes on that scroll itself).
+      onResponderTerminate={WEB ? undefined : closeNow}
     >
       {children}
     </View>
@@ -486,7 +500,7 @@ export interface TooltipContentProps
  * A short line beside the trigger while open, on a non-modal floating layer:
  * on the web `Popover`'s, which never takes focus and a mouse can move onto
  * without closing it; on native drawn over the app by the outermost
- * `SilkProvider` (inside a `Dialog`, in the dialog's window). A tap outside it
+ * `ThemeProvider` (inside a `Dialog`, in the dialog's window). A tap outside it
  * and its trigger closes it and goes on to what it landed on, as Material's
  * tooltips do. A tap on it closes it, as does a mouse's click on the web
  * unless a drag selected its text. One tooltip shows at a time.
@@ -538,7 +552,6 @@ function TooltipContent({
       { onStartShouldSetResponder: () => true, onResponderRelease: closeNow };
   return (
     <FloatingLayer
-      modal={false}
       anchor={anchor}
       anchorBox={spot}
       onDismiss={closeNow}

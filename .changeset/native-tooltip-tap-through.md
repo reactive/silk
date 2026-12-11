@@ -2,4 +2,6 @@
 "@reactive/silk-native": minor
 ---
 
-On native, a tap outside an open `Tooltip` closes it and also presses what it landed on, as Material's tooltips do; before, the tooltip's transparent `Modal` took that tap, so a list row needed a second one. The tooltip now draws in a host the outermost `SilkProvider` renders over the app (inside a `Dialog`, in the dialog's window), taking no room; keep `SilkProvider` at the app's root. Android's back closes the tooltip first. `Popover` still takes the tap outside it.
+On native, a tap outside an open `Tooltip` closes it and also presses what it landed on, as Material's tooltips do; before, the tooltip's transparent `Modal` took that tap, so a list row needed a second one. The tooltip now draws in a host the outermost `ThemeProvider` (or `SilkProvider`) renders over the app (inside a `Dialog`, in the dialog's window), taking no room; keep it at the app's root. Android's back closes the tooltip first. `Popover` still takes the tap outside it.
+
+**breaking:** a native `Tooltip` inside an app's own React Native `Modal`, or an iOS modal screen, now draws under that window, and its content no longer sees an app context provided below the root provider (Silk's theme and defaults still reach it).

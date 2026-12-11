@@ -10,6 +10,12 @@ export interface Box extends Size {
   readonly y: number;
 }
 
+/** Whether two sizes (or two boxes' sizes) are the same. */
+export const sameSize = (a: Size, b: Size): boolean => a.width === b.width && a.height === b.height;
+
+/** Whether two boxes are the same. */
+export const sameBox = (a: Box, b: Box): boolean => a.x === b.x && a.y === b.y && sameSize(a, b);
+
 /** Which side of its anchor a floating surface prefers. */
 export type FloatingSide = 'top' | 'bottom';
 /** Which of the anchor's edges (or its middle) the surface lines up with. */
