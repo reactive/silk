@@ -169,9 +169,11 @@ test('in a link, a press on the trigger opens it and follows no link but its own
   expect(follows).toEqual([]);
   // `fireEvent` answers whether nothing prevented the click's default: the browser following the href.
   expect(fireEvent.click(screen.getByText('12%'))).toBe(false);
-  // A link inside the trigger still goes where it says, and the one around it opens in a new tab.
+  // A link inside the trigger still goes where it says, and one with a modifier key opens the link around it elsewhere.
   expect(fireEvent.click(screen.getByText('how?'))).toBe(true);
-  expect(fireEvent.click(screen.getByText('12%'), { ctrlKey: true })).toBe(true);
+  for (const key of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey']) {
+    expect(fireEvent.click(screen.getByText('12%'), { [key]: true })).toBe(true);
+  }
   expect(follows).toEqual([]);
 });
 
