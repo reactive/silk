@@ -54,8 +54,8 @@ export function FloatingLayer({
   const [failure, setFailure] = useState<{ readonly error: unknown }>();
   const origin = useSyncExternalStore(host.subscribe, host.origin);
   const { width, height } = useWindowDimensions();
-  const windowBox = { x: 0, y: 0, width, height };
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, windowBox, origin, options);
+  const room = useSyncExternalStore(host.subscribe, host.room) ?? { x: 0, y: 0, width, height };
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, origin, options);
   useDismissOnTurn(onDismiss);
   const surface = useRef<ComponentRef<typeof View>>(null);
   const element = bridge(

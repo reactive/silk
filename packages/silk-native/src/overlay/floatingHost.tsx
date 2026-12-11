@@ -21,7 +21,7 @@ import {
   type ViewProps,
 } from 'react-native';
 import { FLOATING_Z_INDEX } from './layer.js';
-import { type Point, samePoint } from './place.js';
+import { type Box, type Point, sameBox, samePoint } from './place.js';
 
 type ViewNode = ComponentRef<typeof View>;
 /** A view's node, or a touch's target, in React Native's new architecture: it has the DOM's `contains`. */
@@ -38,13 +38,16 @@ export interface HostedLayer {
 }
 
 /**
- * The layers a window's host draws, in the order they opened, and where in
- * the window the host's corner is, which they are placed from.
+ * The layers a window's host draws, in the order they opened, where in the
+ * window the host's corner is, which they are placed from, and the room
+ * they are placed in.
  */
 export interface LayerHost {
   readonly show: (id: string, layer: HostedLayer) => void;
   readonly hide: (id: string) => void;
   readonly origin: () => Point | undefined;
+  /** The window's box, where measured; else the app's window. */
+  readonly room: () => Box | undefined;
   readonly subscribe: (listener: () => void) => () => void;
 }
 
@@ -52,6 +55,7 @@ export interface LayerHost {
 export interface WindowHost extends LayerHost {
   readonly layers: () => ReadonlyMap<string, HostedLayer>;
   readonly setOrigin: (origin: Point) => void;
+  readonly setRoom: (room: Box) => void;
   /**
    * Asks the layer opened last to close, as back does. False when none is
    * open, or when the one asked last time is still open (its owner keeps it
@@ -63,10 +67,11 @@ export interface WindowHost extends LayerHost {
 interface HostState {
   readonly layers: ReadonlyMap<string, HostedLayer>;
   readonly origin: Point | undefined;
+  readonly room: Box | undefined;
 }
 
 export function createWindowHost(): WindowHost {
-  let state: HostState = { layers: new Map(), origin: undefined };
+  let state: HostState = { layers: new Map(), origin: undefined, room: undefined };
   // The layer back asked to close last: if its owner keeps it open, the next back goes on.
   let asked: string | undefined;
   const listeners = new Set<() => void>();
@@ -91,6 +96,10 @@ export function createWindowHost(): WindowHost {
     origin: () => state.origin,
     setOrigin: (origin) => {
       if (!state.origin || !samePoint(state.origin, origin)) update({ origin });
+    },
+    room: () => state.room,
+    setRoom: (room) => {
+      if (!state.room || !sameBox(state.room, room)) update({ room });
     },
     subscribe: (listener) => {
       listeners.add(listener);

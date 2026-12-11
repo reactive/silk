@@ -259,18 +259,24 @@ test('back asks a kept-open layer again once another has opened over it and clos
   expect(asked).toEqual(['kept', 'kept']);
 });
 
-test('low in the window it opens above, placed in the window wherever the host lies', async () => {
-  // As Android lays the host out: an empty box where the app's views end.
-  const hostBox = new DOMRect(0, window.innerHeight, window.innerWidth, 0);
+/**
+ * Lays views out as on a device, for a test of where a tooltip goes: the
+ * trigger, the window host's overlay and the tooltip's surface at the boxes
+ * given, and `room`, where it returns one, for any other view.
+ */
+async function laidOut(
+  boxes: { readonly trigger: DOMRect; readonly host: DOMRect; readonly surface: DOMRect },
+  room: (element: HTMLElement) => DOMRect | undefined = () => undefined,
+) {
   const surface = (element: HTMLElement) => !!element.querySelector(':scope > [role="tooltip"]');
   const rect = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    if (this.dataset.testid === 'trigger') return new DOMRect(50, window.innerHeight - 60, 60, 20);
-    if (this.querySelector(':scope > * > [role="tooltip"]')) return hostBox;
-    return rect.call(this);
+    if (this.dataset.testid === 'trigger') return boxes.trigger;
+    if (this.querySelector(':scope > * > [role="tooltip"]')) return boxes.host;
+    return room(this) ?? rect.call(this);
   };
   // react-native-web's onLayout reads a view's size from these.
-  const sizes = { offsetWidth: 200, offsetHeight: 100 };
+  const sizes = { offsetWidth: boxes.surface.width, offsetHeight: boxes.surface.height };
   const jsdomSizes = Object.keys(sizes).map(
     (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)!] as const,
   );
@@ -283,25 +289,67 @@ test('low in the window it opens above, placed in the window wherever the host l
     });
   }
   try {
-    render(
-      <SilkProvider>
-        <Row presses={[]} />
-      </SilkProvider>,
-    );
-    tapOwn(screen.getByTestId('trigger'));
-    for (let laidOut = 0; laidOut < 3; laidOut++) {
+    for (let pass = 0; pass < 3; pass++) {
       await act(async () => {
         resizeObserved();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
     }
-    // Above the trigger, by the offset, in the host's own coordinates.
-    const above = window.innerHeight - 60 - 4 - 100;
-    expect(tip()!.parentElement!.style.top).toBe(`${above - hostBox.y}px`);
   } finally {
     HTMLElement.prototype.getBoundingClientRect = rect;
     for (const [name, size] of jsdomSizes) Object.defineProperty(HTMLElement.prototype, name, size);
   }
+}
+
+const placed = () => tip()!.parentElement!.style;
+
+test('low in the window it opens above, placed in the window wherever the host lies', async () => {
+  render(
+    <SilkProvider>
+      <Row presses={[]} />
+    </SilkProvider>,
+  );
+  tapOwn(screen.getByTestId('trigger'));
+  // As Android lays the host out: an empty box where the app's views end.
+  const host = new DOMRect(0, window.innerHeight, window.innerWidth, 0);
+  await laidOut({
+    trigger: new DOMRect(50, window.innerHeight - 60, 60, 20),
+    host,
+    surface: new DOMRect(0, 0, 200, 100),
+  });
+  // Above the trigger, by the offset, in the host's own coordinates.
+  const above = window.innerHeight - 60 - 4 - 100;
+  expect(placed().top).toBe(`${above - host.y}px`);
+});
+
+test("in a dialog it is placed in the dialog's window, not the app's", async () => {
+  setPrefersReducedMotion(true);
+  render(
+    <SilkProvider>
+      <BaseDialog.Root open onOpenChange={() => {}}>
+        <BaseDialog.Content>
+          <BaseDialog.Title>Shipping</BaseDialog.Title>
+          <Row presses={[]} />
+        </BaseDialog.Content>
+      </BaseDialog.Root>
+    </SilkProvider>,
+  );
+  tapOwn(screen.getByTestId('trigger'));
+  // A dialog's window shorter than the app's, as under a status bar that isn't translucent.
+  const dialogWindow = new DOMRect(0, 0, window.innerWidth, 150);
+  await laidOut(
+    {
+      trigger: new DOMRect(50, 50, 60, 20),
+      host: new DOMRect(0, 0, window.innerWidth, 0),
+      surface: new DOMRect(0, 0, 200, 100),
+    },
+    // The view around the dialog's window host: it, the host's overlay, the tooltip's surface.
+    (element) =>
+      element.querySelector(':scope > * > * > * > [role="tooltip"]') ? dialogWindow : undefined,
+  );
+  // Fits neither side: below, the roomier, shrunk to the dialog's window.
+  expect(placed().top).toBe(`${50 + 20 + 4}px`);
+  expect(placed().maxHeight).toBe(`${150 - (50 + 20) - 4 - 8}px`);
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {
