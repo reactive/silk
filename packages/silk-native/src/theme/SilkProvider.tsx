@@ -24,7 +24,7 @@ import type {
   TextVariantProps,
   TextareaVariantProps,
 } from '@reactive/silk-core';
-import { createContext, useContext, type JSX, type ReactNode } from 'react';
+import { type Context, createContext, useContext, type JSX, type ReactNode } from 'react';
 import { ThemeProvider, type ThemeProviderProps } from './ThemeProvider.js';
 
 /**
@@ -68,7 +68,9 @@ export interface SilkProviderProps extends ThemeProviderProps {
 const EMPTY_DEFAULTS: SilkDefaults = {};
 const EMPTY_COMPONENT_DEFAULTS = {};
 
-const SilkDefaultsContext = createContext<SilkDefaults>(EMPTY_DEFAULTS);
+/** @internal What `useSilkDefaults` reads; `useSilkContextBridge` carries it to a floating layer. */
+export const SilkDefaultsContext: Context<SilkDefaults> =
+  createContext<SilkDefaults>(EMPTY_DEFAULTS);
 
 export function useSilkDefaults(): SilkDefaults {
   return useContext(SilkDefaultsContext);

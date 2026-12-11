@@ -26,6 +26,14 @@ export default defineConfig({
         monorepoRoot,
         'packages/silk-native/src/overlay/layer.dom.tsx',
       ),
+      '#floating-window': path.resolve(
+        monorepoRoot,
+        'packages/silk-native/src/overlay/floatingHost.dom.tsx',
+      ),
+      '#window-modal': path.resolve(
+        monorepoRoot,
+        'packages/silk-native/src/overlay/WindowModal.dom.tsx',
+      ),
       '#in-text': path.resolve(
         monorepoRoot,
         'packages/silk-native/src/components/inText.dom.ts',

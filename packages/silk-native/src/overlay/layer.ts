@@ -9,9 +9,11 @@ import type { View } from 'react-native';
 import type { Box, PlaceOptions } from './place.js';
 
 /**
- * What both floating layers take (`layer.modal.tsx` on native,
- * `layer.dom.tsx` on the web, chosen by the package's `#floating-layer`
- * import): a surface placed beside `anchor` while rendered.
+ * What the floating layers take (`layer.modal.tsx` on native, `layer.dom.tsx`
+ * on the web, chosen by the package's `#floating-layer` import): a surface
+ * placed beside `anchor` while rendered. `FloatingLayer` lets the press
+ * outside it go on to what it landed on; on native, `CatchingLayer` (a
+ * `Popover`'s) takes it, which only closes it. On the web they are one.
  */
 export interface FloatingLayerProps extends PlaceOptions {
   readonly anchor: RefObject<ComponentRef<typeof View> | null>;
@@ -52,7 +54,8 @@ export const FLOATING_Z_INDEX = 40;
  * stacks a Modal at z-index 9999, over a layer at the end of the page) and
  * stays inside its focus trap. Undefined outside a dialog, where the layer
  * goes to the end of the page; null inside one until its host mounts, while
- * the layer waits for it. Native layers are Modals of their own and ignore it.
+ * the layer waits for it. Native layers ignore it: a catching one is a Modal
+ * of its own, and the other draws in its window's host (`floatingHost.tsx`).
  */
 export const FloatingHostContext: Context<ComponentRef<typeof View> | null | undefined> =
   createContext<ComponentRef<typeof View> | null | undefined>(undefined);

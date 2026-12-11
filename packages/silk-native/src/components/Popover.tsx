@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { type StyleProp, View, type ViewProps, type ViewStyle } from 'react-native';
 // The platform's layer: `layer.modal` on native, `layer.dom` on the web (package.json `imports`).
-import { FloatingLayer } from '#floating-layer';
+import { CatchingLayer } from '#floating-layer';
 import type { OpenAutoFocusEvent } from '../overlay/layer.js';
 import type { FloatingAlign, FloatingSide } from '../overlay/place.js';
 import { mapPopoverStyle } from '../styles/mappers/overlay.js';
@@ -116,7 +116,7 @@ function PopoverContent({
     size: size ?? defaults.size ?? popoverRecipe.defaults.size,
   });
   return (
-    <FloatingLayer
+    <CatchingLayer
       anchor={popover.anchor}
       onDismiss={popover.close}
       side={side}
@@ -128,7 +128,7 @@ function PopoverContent({
       <View ref={ref} {...rest} style={[surface, style]}>
         {children}
       </View>
-    </FloatingLayer>
+    </CatchingLayer>
   );
 }
 

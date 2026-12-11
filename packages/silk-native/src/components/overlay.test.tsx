@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { type ComponentRef, useRef, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { ScrollView, View } from 'react-native';
-import { setPrefersReducedMotion } from '../../../../test/rstest-setup';
+import { resizeObserved, setPrefersReducedMotion } from '../../../../test/rstest-setup';
 import { placeFloating } from '../overlay/place.js';
 import { type SilkDefaults, SilkProvider } from '../theme/SilkProvider.js';
 import { BaseDialog } from './Dialog/BaseDialog.js';
@@ -105,6 +105,39 @@ dialogTest('Dialog placement comes from the prop, else SilkDefaults, else center
   expect(sheet({ placement: 'bottom' })).toBe(true);
   expect(sheet({ defaults: { Dialog: { placement: 'bottom' } } })).toBe(true);
   expect(sheet({ placement: 'center', defaults: { Dialog: { placement: 'bottom' } } })).toBe(false);
+});
+
+dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing outside it', () => {
+  // `pressable`: a button inside the dialog, which keeps its own click.
+  for (const pressable of [false, true]) {
+    const presses: number[] = [];
+    const { unmount } = render(
+      <SilkProvider theme={theme}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Inbox" onPress={() => presses.push(1)}>
+          <BaseDialog.Root open onOpenChange={() => {}}>
+            <BaseDialog.Content>
+              <BaseDialog.Title>Message</BaseDialog.Title>
+              {pressable ? (
+                <Pressable accessibilityRole="button" testID="inside" onPress={() => presses.push(2)} />
+              ) : null}
+            </BaseDialog.Content>
+          </BaseDialog.Root>
+        </Pressable>
+      </SilkProvider>,
+    );
+    // React bubbles the click out of the Modal's portal to the row that renders the dialog.
+    fireEvent.click(screen.getByText('Message'));
+    // And Enter, which react-native-web presses on from any focused element.
+    const focused = document.activeElement!;
+    if (pressable) expect(focused).toBe(screen.getByTestId('inside'));
+    // With nothing to focus inside, the Modal's focus trap focuses its own box.
+    else expect(focused.contains(screen.getByText('Message'))).toBe(true);
+    fireEvent.keyDown(focused, { key: 'Enter' });
+    fireEvent.keyUp(focused, { key: 'Enter' });
+    if (pressable) fireEvent.click(focused);
+    expect(presses).toEqual(pressable ? [2] : []);
+    unmount();
+  }
 });
 
 function DialogWithPopover({
@@ -449,15 +482,6 @@ test('Popover closes when the window resizes', () => {
 });
 
 test('Popover re-places as its content resizes, on the side it took first', () => {
-  const observed: Array<() => void> = [];
-  const Observer = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = class {
-    constructor(callback: () => void) {
-      observed.push(callback);
-    }
-    observe() {}
-    disconnect() {}
-  } as unknown as typeof ResizeObserver;
   const rect = HTMLElement.prototype.getBoundingClientRect;
   let layerHeight = 900;
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
@@ -472,10 +496,9 @@ test('Popover re-places as its content resizes, on the side it took first', () =
     // Too tall for either side: the roomier top, shrunk to the room there.
     expect(layer().style.top).toBe('8px');
     layerHeight = 100;
-    act(() => observed.forEach((callback) => callback()));
+    act(() => resizeObserved());
     expect(layer().style.top).toBe(`${700 - 4 - 100}px`);
   } finally {
-    globalThis.ResizeObserver = Observer;
     HTMLElement.prototype.getBoundingClientRect = rect;
   }
 });
@@ -512,6 +535,34 @@ test('Popover opened on mount is placed even when its anchor comes after it', as
 test('Popover with nothing to focus inside takes focus itself as it opens', () => {
   render(<LateAnchor anchored />);
   expect(document.activeElement).toBe(popover()!.parentElement);
+});
+
+test('A click or Enter in a Popover inside a pressable row presses nothing outside it', () => {
+  const presses: number[] = [];
+  function Row() {
+    const anchor = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <SilkProvider theme={theme}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Inbox" onPress={() => presses.push(1)}>
+          <View ref={anchor} />
+          <Popover.Root open onOpenChange={() => {}} anchor={anchor}>
+            <Popover.Content testID="popover">
+              <Text>Inside</Text>
+            </Popover.Content>
+          </Popover.Root>
+        </Pressable>
+      </SilkProvider>
+    );
+  }
+  render(<Row />);
+  // React bubbles both out of the layer's portal to the row that renders the popover.
+  fireEvent.click(screen.getByText('Inside'));
+  // With nothing to focus inside, the layer takes focus itself.
+  const layer = popover()!.parentElement!;
+  expect(document.activeElement).toBe(layer);
+  fireEvent.keyDown(layer, { key: 'Enter' });
+  fireEvent.keyUp(layer, { key: 'Enter' });
+  expect(presses).toEqual([]);
 });
 
 test('Popover whose anchor mounts frames later is placed, and closes as it scrolls away', async () => {

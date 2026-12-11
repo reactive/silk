@@ -31,9 +31,13 @@ import { mapTooltipStyle } from '../styles/mappers/overlay.js';
 import { typographyStyle } from '../styles/mappers/shared.js';
 import { useTheme } from '../theme/ThemeProvider.js';
 import {
+  endClick,
   matchesFocusVisible,
+  selectsTextIn,
   WEB,
+  type WebClickEvent,
   type WebFocusEvent,
+  type WebPointerDownEvent,
   webDocument,
   webNode,
 } from '../web/host.js';
@@ -47,13 +51,17 @@ const LEAVE_GRACE_MS = 100;
 const DELAY_MS = 700;
 /**
  * What ends a press on the trigger, wherever on the page: its click (on what
- * holds both where it went down and where it came up), or no click at all.
+ * holds both where it went down and where it came up), no click at all, or,
+ * after one that ended with no word (a swipe), the next press.
  */
-const PRESS_ENDS = ['click', 'contextmenu', 'pointercancel'] as const;
+const PRESS_ENDS = ['click', 'contextmenu', 'pointercancel', 'pointerdown'] as const;
 
 interface TooltipContextValue {
   readonly open: boolean;
+  /** The view it opens beside: the Root's `anchor`, else its trigger's box. */
   readonly anchor: RefObject<ComponentRef<typeof View> | null>;
+  /** Its trigger's box, which the trigger keeps. */
+  readonly triggerBox: RefObject<ComponentRef<typeof View> | null>;
   /** Where a trigger with no box of its own was tapped: the box it opens beside. */
   readonly spot: Box | undefined;
   /** Whether its trigger has no box of its own (a span inside text), so only a tap places it. */
@@ -66,22 +74,38 @@ interface TooltipContextValue {
   readonly openAfterDelay: () => void;
   /** Closes it, unless a press inside the trigger is underway. */
   readonly closeNow: () => void;
+  /** As a press on the trigger starts: notes whether it is open, which that press's tap toggles. */
+  readonly pressIn: () => void;
+  /** As a press on the trigger ends in a tap: closes it if open as the press began, else `openIt`. */
+  readonly toggleAtRelease: (openIt?: () => void) => void;
   /**
    * Closes it after a pointer's moment to reach the tooltip, unless something
    * changes it first. Not held by a press: a mouse leaving ends its hover.
    */
   readonly closeAfterGrace: () => void;
   /**
-   * A press inside the trigger, from its start to its end: its mousedown may
-   * move focus out (to the nearest focusable box around the part it landed
-   * on, such as a popover's surface), which mustn't close the tooltip the
-   * press opens. A touch's mousedown comes only after the finger lifts.
+   * On pointerdown on the trigger or the tooltip: a main-button press, from
+   * there to its click, whose mousedown may move focus out of the trigger (to
+   * the nearest focusable box around the part it landed on, such as a
+   * popover's surface), which mustn't close the tooltip before its click
+   * decides. A tap's mousedown comes as the finger lifts, still inside the press.
    */
-  readonly pressStarted: () => void;
+  readonly pressStarted: (event: WebPointerDownEvent) => void;
   readonly pressEnded: () => void;
+  /**
+   * Whether the click landing now is a tap's (a finger's or pen's), which
+   * opens and closes a tooltip, rather than a mouse's, which opens it by
+   * resting on it. Asked once per click. A click with no press before it is
+   * no tap's: assistive tech clicks what lies at a control's center, which
+   * must press that control as before.
+   */
+  readonly clickedByTap: () => boolean;
 }
 
 const TooltipContext = createContext<TooltipContextValue | null>(null);
+
+/** Closes the tooltip showing, wherever it is. */
+let closeShowingTooltip: (() => void) | undefined;
 /** The delay a `Tooltip.Provider` sets for the tooltips inside it. */
 const DelayContext = createContext(DELAY_MS);
 
@@ -113,6 +137,11 @@ export interface TooltipRootProps {
   readonly onOpenChange?: (open: boolean) => void;
   /** Milliseconds a mouse rests on the trigger before it opens (web). @default the Provider's, or 700 */
   readonly delayDuration?: number;
+  /**
+   * The view it opens beside, for a tooltip with no `Trigger`, opened by
+   * `open` alone (a row explaining itself as keyboard focus lands on it).
+   */
+  readonly anchor?: RefObject<ComponentRef<typeof View> | null>;
   readonly children?: ReactNode;
 }
 
@@ -121,12 +150,14 @@ function TooltipRoot({
   defaultOpen = false,
   onOpenChange,
   delayDuration: delayProp,
+  anchor: anchorProp,
   children,
 }: TooltipRootProps): JSX.Element {
   const providerDelay = useContext(DelayContext);
   const delayDuration = delayProp ?? providerDelay;
   const [open, setUncontrolled] = useControllableValue(openProp, defaultOpen);
-  const anchor = useRef<ComponentRef<typeof View>>(null);
+  const triggerBox = useRef<ComponentRef<typeof View>>(null);
+  const anchor = anchorProp ?? triggerBox;
   const [spot, setSpot] = useState<Box>();
   const [boxless, setBoxless] = useState(false);
   // A tap's spot lasts only as long as the open it started. Any close drops
@@ -134,6 +165,10 @@ function TooltipRoot({
   // sees, so it is dropped while rendering), and a later open alone has none.
   if (!open && spot) setSpot(undefined);
   const pressing = useRef(false);
+  const openAtPress = useRef(false);
+  // Whether the press underway is a tap, until its click asks.
+  const tapping = useRef(false);
+  const forgetTap = useRef<ReturnType<typeof setTimeout>>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The latest, for timers that fire after a render.
   const latest = useRef({ open, setUncontrolled, onOpenChange });
@@ -146,20 +181,49 @@ function TooltipRoot({
     requested.current = undefined;
   });
 
-  const pressEnded = useCallback(() => {
+  const pressEnded = useCallback((event?: { readonly type: string }) => {
     pressing.current = false;
+    // Only the press's own click, landing now, may still ask whether it was a
+    // tap: this capture listener hears it before the trigger's or tooltip's
+    // `onClick`, so it forgets the tap after them, in case none asks (the
+    // click landed elsewhere, or a pressable inside took it).
+    if (event?.type === 'click') {
+      forgetTap.current = setTimeout(() => {
+        tapping.current = false;
+      });
+    } else {
+      tapping.current = false;
+    }
     for (const type of PRESS_ENDS) {
       webDocument()?.removeEventListener(type, pressEnded, { capture: true });
     }
   }, []);
-  const pressStarted = useCallback(() => {
-    pressing.current = true;
-    // The page hears the press end wherever it does.
-    for (const type of PRESS_ENDS) {
-      webDocument()?.addEventListener(type, pressEnded, { capture: true, once: true });
-    }
-  }, [pressEnded]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const pressStarted = useCallback(
+    ({ nativeEvent }: WebPointerDownEvent) => {
+      if (nativeEvent.button !== 0) return;
+      pressing.current = true;
+      // A press is its own tap or not, whatever the last one's click left to forget.
+      clearTimeout(forgetTap.current);
+      tapping.current = nativeEvent.pointerType !== 'mouse';
+      // The page hears the press end wherever it does.
+      for (const type of PRESS_ENDS) {
+        webDocument()?.addEventListener(type, pressEnded, { capture: true, once: true });
+      }
+    },
+    [pressEnded],
+  );
+  const clickedByTap = useCallback(() => {
+    const tap = tapping.current;
+    tapping.current = false;
+    return tap;
+  }, []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(forgetTap.current);
+    },
+    [],
+  );
 
   // A change made now supersedes one a timer was waiting to make.
   const setOpen = useCallback((next: boolean) => {
@@ -173,6 +237,21 @@ function TooltipRoot({
     set(next);
     report?.(next);
   }, []);
+  // A press holds it open until its click, so the click lands on it.
+  const closeNow = useCallback(() => {
+    if (!pressing.current) setOpen(false);
+  }, [setOpen]);
+  // One tooltip shows at a time (a tap opening one and a mouse resting on
+  // another, on a touch laptop): the one opening closes the one showing, or
+  // one a press holds once that press's click closes it.
+  useEffect(() => {
+    if (!open) return;
+    closeShowingTooltip?.();
+    closeShowingTooltip = closeNow;
+    return () => {
+      if (closeShowingTooltip === closeNow) closeShowingTooltip = undefined;
+    };
+  }, [open, closeNow]);
   // Asking for the state it is already in cancels a pending change and schedules
   // nothing: a mouse passing over opens nothing, and one coming back keeps it open.
   const later = useCallback(
@@ -194,18 +273,21 @@ function TooltipRoot({
         setOpen(true);
       },
       openAfterDelay: () => later(true, delayDuration),
-      closeNow: () => {
-        if (!pressing.current) setOpen(false);
+      closeNow,
+      pressIn: () => {
+        openAtPress.current = latest.current.open;
       },
+      toggleAtRelease: (openIt?: () => void) => (openAtPress.current ? closeNow() : openIt?.()),
       closeAfterGrace: () => later(false, LEAVE_GRACE_MS),
       pressStarted,
       pressEnded,
+      clickedByTap,
     }),
-    [setOpen, later, delayDuration, pressStarted, pressEnded],
+    [setOpen, later, delayDuration, closeNow, pressStarted, pressEnded, clickedByTap],
   );
   const value = useMemo(
-    () => ({ open, anchor, spot, boxless, setBoxless, ...actions }),
-    [open, spot, boxless, actions],
+    () => ({ open, anchor, triggerBox, spot, boxless, setBoxless, ...actions }),
+    [open, anchor, spot, boxless, actions],
   );
   return <TooltipContext.Provider value={value}>{children}</TooltipContext.Provider>;
 }
@@ -217,7 +299,16 @@ type WebHandlers =
   | 'onPointerDown'
   | 'onFocus'
   | 'onBlur';
-type TriggerHandlers = WebHandlers | 'onStartShouldSetResponder' | 'onResponderRelease';
+type TriggerHandlers =
+  | WebHandlers
+  | 'onStartShouldSetResponder'
+  | 'onResponderGrant'
+  | 'onResponderRelease'
+  | 'onResponderTerminate';
+/** Some View handlers, and react-native-web's `onClick`, which React Native's types lack. */
+type WithWebClick<Handlers extends keyof ViewProps> = Pick<ViewProps, Handlers> & {
+  onClick?(event: WebClickEvent): void;
+};
 
 export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | TriggerHandlers> {
   readonly ref?: Ref<ComponentRef<typeof View>>;
@@ -230,7 +321,10 @@ export interface TooltipTriggerProps extends Omit<ViewProps, 'children' | Trigge
  * any platform, a tap or click that nothing inside takes. A disabled control
  * takes no press, so a tap on it opens the tooltip; an enabled one keeps its
  * press. Its whole box takes the presses nothing inside takes, so in a
- * pressable row, a press there opens the tooltip instead of pressing the row.
+ * pressable row, a tap there opens the tooltip instead of pressing the row;
+ * on the web a mouse's click there presses the row, as on any text in it. So
+ * wrap the small part that needs explaining, never all of a row or link: a
+ * tap could no longer press it. A second tap closes the tooltip.
  * It closes as the mouse leaves (with a moment to reach the tooltip), as
  * focus leaves it, and on a press outside, Escape or the back button.
  *
@@ -258,7 +352,16 @@ function TooltipTrigger(props: TooltipTriggerProps): JSX.Element {
  * and a span keeps to the line.
  */
 function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Element {
-  const { openAt, setBoxless } = useTooltip('Trigger');
+  const { triggerBox, openAt, closeNow, pressIn, toggleAtRelease, setBoxless } =
+    useTooltip('Trigger');
+  const setRef = useCallback(
+    (node: ComponentRef<typeof RNText> | null) => {
+      // A touch on it is its own, not one outside that closes the tooltip.
+      triggerBox.current = node as ComponentRef<typeof View> | null;
+      assignRef(ref as Ref<ComponentRef<typeof RNText>>, node);
+    },
+    [triggerBox, ref],
+  );
   const { theme } = useTheme();
   // Tells the Root this trigger has no box of its own.
   useLayoutEffect(() => {
@@ -272,18 +375,24 @@ function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Eleme
   return (
     <RNText
       // A View's and a Text's refs are the same host node on native.
-      ref={ref as Ref<ComponentRef<typeof RNText>>}
+      ref={setRef}
       {...(rest as RNTextProps)}
+      onPressIn={pressIn}
       onPress={({ nativeEvent: { pageX, pageY, locationY } }) =>
-        // Lines stack from the text's top, so the tap's height in the text
-        // (locationY) past a whole number of lines is how far into its line it landed.
-        openAt({
-          x: pageX,
-          y: pageY - (lineHeight ? locationY % lineHeight : 0),
-          width: 0,
-          height: lineHeight,
-        })
+        toggleAtRelease(() =>
+          // Lines stack from the text's top, so the tap's height in the text
+          // (locationY) past a whole number of lines is how far into its line it landed.
+          openAt({
+            x: pageX,
+            y: pageY - (lineHeight ? locationY % lineHeight : 0),
+            width: 0,
+            height: lineHeight,
+          }),
+        )
       }
+      // A press that turned into a scroll moves the line from under an open
+      // tooltip. A pressable Text hears it, though its types leave it out.
+      {...({ onResponderTerminate: closeNow } as RNTextProps)}
     >
       {children}
     </RNText>
@@ -292,18 +401,28 @@ function TextTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Eleme
 
 /** The trigger anywhere else: a box. */
 function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Element {
-  const { anchor, openNow, openAfterDelay, closeNow, closeAfterGrace, pressStarted, pressEnded } =
-    useTooltip('Trigger');
+  const {
+    triggerBox,
+    openNow,
+    openAfterDelay,
+    closeNow,
+    pressIn,
+    toggleAtRelease,
+    closeAfterGrace,
+    pressStarted,
+    pressEnded,
+    clickedByTap,
+  } = useTooltip('Trigger');
   // A trigger gone mid-press holds the tooltip no longer.
   useEffect(() => pressEnded, [pressEnded]);
   const setRef = useCallback(
     (node: ComponentRef<typeof View> | null) => {
-      anchor.current = node;
+      triggerBox.current = node;
       assignRef(ref, node);
     },
-    [anchor, ref],
+    [triggerBox, ref],
   );
-  const web: Pick<ViewProps, WebHandlers> | undefined = WEB
+  const web: WithWebClick<WebHandlers> | undefined = WEB
     ? {
         onPointerEnter: (event) => {
           if (event.nativeEvent.pointerType === 'mouse') openAfterDelay();
@@ -315,14 +434,23 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         onFocus: (event) => {
           if (matchesFocusVisible(webNode(event.target))) openNow();
         },
-        // The main button's press, which ends with a click.
+        // Heard even when a control inside takes the press.
         onPointerDown: (event) => {
-          if (event.nativeEvent.button === 0) pressStarted();
+          pressIn();
+          pressStarted(event);
+        },
+        // A tap opens the tooltip (or closes it, as on native) and presses
+        // nothing around it. A mouse, which opens it by resting, clicks what
+        // is around it, as on any text there.
+        onClick: (event) => {
+          if (!clickedByTap()) return;
+          endClick(event);
+          toggleAtRelease();
         },
         // Focus moving to another control inside keeps it open.
         onBlur: (event) => {
           const { relatedTarget } = event.nativeEvent as unknown as WebFocusEvent;
-          const box = anchor.current;
+          const box = triggerBox.current;
           // No box: the trigger is unmounting while it has focus.
           if (!relatedTarget || !box || !webNode(box).contains(relatedTarget)) closeNow();
         },
@@ -336,17 +464,24 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
       {...web}
       // Asked last, after everything inside: only a press nothing inside takes reaches it.
       onStartShouldSetResponder={() => true}
-      onResponderRelease={openNow}
+      // A tap on it opens it, or closes it if open. The press holds it open
+      // on the web, where its click closes it (above).
+      onResponderGrant={pressIn}
+      onResponderRelease={() => toggleAtRelease(openNow)}
+      // A press that turned into a scroll moves it from under an open tooltip
+      // (the web closes on that scroll itself).
+      onResponderTerminate={WEB ? undefined : closeNow}
     >
       {children}
     </View>
   );
 }
 
-/** Content's own handlers: hovering on the web, a tap closing it on native. */
+/** Content's own handlers: hovering on the web, a tap closing it. */
 type ContentHandlers =
   | 'onPointerEnter'
   | 'onPointerLeave'
+  | 'onPointerDown'
   | 'onStartShouldSetResponder'
   | 'onResponderRelease';
 
@@ -372,10 +507,13 @@ export interface TooltipContentProps
 }
 
 /**
- * A short line beside the trigger while open, on the floating layer
- * `Popover` uses: on the web it never takes focus and a mouse can move onto
- * it without closing it; on native it is a transparent Modal a tap anywhere,
- * itself included, closes.
+ * A short line beside the trigger while open, on a non-modal floating layer:
+ * on the web `Popover`'s, which never takes focus and a mouse can move onto
+ * without closing it; on native drawn over the app by the outermost
+ * `ThemeProvider` (inside a `Dialog`, in the dialog's window). A tap outside it
+ * and its trigger closes it and goes on to what it landed on, as Material's
+ * tooltips do. A tap on it closes it, as does a mouse's click on the web
+ * unless a drag selected its text. One tooltip shows at a time.
  */
 function TooltipContent({
   side = 'top',
@@ -387,13 +525,22 @@ function TooltipContent({
   ref,
   ...rest
 }: TooltipContentProps): JSX.Element | null {
-  const { open, anchor, spot, boxless, openNow, closeNow, closeAfterGrace } =
-    useTooltip('Content');
+  const {
+    open,
+    anchor,
+    spot,
+    boxless,
+    openNow,
+    closeNow,
+    closeAfterGrace,
+    pressStarted,
+    clickedByTap,
+  } = useTooltip('Content');
   const { theme } = useTheme();
   // A trigger inside text has no box: only a tap gives it one to open beside.
   // Opened by `open` alone it would be an unplaced layer taking the next tap, so it waits.
   if (!open || (boxless && !spot)) return null;
-  const own: Pick<ViewProps, ContentHandlers> = WEB
+  const own: WithWebClick<ContentHandlers> = WEB
     ? {
         // A mouse can rest on it; a touch lifting off it is no leave.
         onPointerEnter: (event) => {
@@ -401,6 +548,14 @@ function TooltipContent({
         },
         onPointerLeave: (event) => {
           if (event.nativeEvent.pointerType === 'mouse') closeAfterGrace();
+        },
+        // The press holds it open until its click, as its mousedown takes
+        // focus out of the trigger (see `pressStarted`).
+        onPointerDown: pressStarted,
+        // A click closes it once it has landed here, so it presses nothing
+        // that was under it; a mouse's drag that selected its text keeps it.
+        onClick: (event) => {
+          if (clickedByTap() || !selectsTextIn(event.currentTarget)) closeNow();
         },
       }
     : // A tap that nothing inside takes.

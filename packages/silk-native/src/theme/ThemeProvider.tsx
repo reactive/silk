@@ -5,6 +5,7 @@ import {
   type Theme,
 } from '@reactive/silk-core';
 import {
+  type Context,
   createContext,
   useContext,
   useMemo,
@@ -12,13 +13,16 @@ import {
   type ReactNode,
 } from 'react';
 import { useColorScheme, type ColorSchemeName } from 'react-native';
+import { FloatingRoot } from '#floating-window';
 
 export interface ThemeContextValue {
   readonly theme: Theme;
   readonly density: DensityName;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+/** @internal What `useTheme` reads; `useSilkContextBridge` carries it to a floating layer. */
+export const ThemeContext: Context<ThemeContextValue | null> =
+  createContext<ThemeContextValue | null>(null);
 
 export interface ThemeProviderProps {
   /**
@@ -81,8 +85,11 @@ function ThemeProviderInner({
     };
   }, [theme, density, parentDensity]);
 
+  // The outermost one also hosts the tooltips inside it, on native.
   return (
-    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>
+      <FloatingRoot>{children}</FloatingRoot>
+    </ThemeContext.Provider>
   );
 }
 

@@ -15,21 +15,20 @@ import {
   useState,
 } from 'react';
 import {
-  Modal,
   type StyleProp,
   StyleSheet,
   View,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
-import { GestureRoot } from '../../overlay/GestureRoot.js';
+import { WindowModal } from '#window-modal';
 import { FLOATING_Z_INDEX, FloatingHostContext } from '../../overlay/layer.js';
 import { rnwAttrs } from '../../styles/a11yProps.js';
 import { mapDialogStyle } from '../../styles/mappers/overlay.js';
 import { useMotionPreference } from '../../styles/useReducedMotion.js';
 import { useComponentDefaults } from '../../theme/SilkProvider.js';
 import { useTheme } from '../../theme/ThemeProvider.js';
-import { WEB, webDocument, type WebKeyEvent } from '../../web/host.js';
+import { PRESSES_STAY_INSIDE, WEB, webDocument, type WebKeyEvent } from '../../web/host.js';
 import { Heading, type HeadingProps } from '../Heading.js';
 
 interface DialogContextValue {
@@ -187,8 +186,8 @@ export function DialogShell({
   const takeEscape = useTakenEscape(open);
   // State, not a ref, so a layer already open inside re-renders into it once it mounts.
   const [floatingHost, setFloatingHost] = useState<ComponentRef<typeof View> | null>(null);
-  return (
-    <Modal
+  const modal = (
+    <WindowModal
       visible={visible}
       transparent
       statusBarTranslucent
@@ -198,25 +197,33 @@ export function DialogShell({
       }}
       {...rnwAttrs({ 'aria-labelledby': titled ? titleId : undefined })}
     >
-      <GestureRoot>
-        <View style={veil}>
-          {/*
-           * A press on the veil closes it. Not a button: react-native-web's focus
-           * trap focuses the first focusable element, which must be the panel's.
-           */}
-          <Catcher
-            style={[StyleSheet.absoluteFill, catcher]}
-            onStartShouldSetResponder={() => true}
-            onResponderRelease={onClose}
-          />
-          <FloatingHostContext.Provider value={floatingHost}>{children}</FloatingHostContext.Provider>
-        </View>
-        {/* After the veil, so the layers in it paint over the panel. Native layers are Modals of their own. */}
-        {WEB ? (
-          <View ref={setFloatingHost} pointerEvents="box-none" style={dialogShellStyles.floatingHost} />
-        ) : null}
-      </GestureRoot>
-    </Modal>
+      <View style={veil}>
+        {/*
+         * A press on the veil closes it. Not a button: react-native-web's focus
+         * trap focuses the first focusable element, which must be the panel's.
+         */}
+        <Catcher
+          style={[StyleSheet.absoluteFill, catcher]}
+          onStartShouldSetResponder={() => true}
+          onResponderRelease={onClose}
+        />
+        <FloatingHostContext.Provider value={floatingHost}>{children}</FloatingHostContext.Provider>
+      </View>
+      {/* After the veil, so the layers in it paint over the panel. Native's draw in the Modal's window. */}
+      {WEB ? (
+        <View ref={setFloatingHost} pointerEvents="box-none" style={dialogShellStyles.floatingHost} />
+      ) : null}
+    </WindowModal>
+  );
+  // The Modal's portal, wrapped where it sits in the tree, so presses inside
+  // it (on the focus trap's own box too, focused when nothing inside can be)
+  // press nothing around the dialog's owner. It takes no room.
+  return WEB ? (
+    <View style={dialogShellStyles.portalBoundary} {...PRESSES_STAY_INSIDE}>
+      {modal}
+    </View>
+  ) : (
+    modal
   );
 }
 
@@ -266,6 +273,7 @@ function DialogTitle({ level = '2', size = 'md', ...props }: DialogTitleProps): 
 export const dialogShellStyles: {
   readonly overVeil: ViewStyle;
   readonly floatingHost: ViewStyle;
+  readonly portalBoundary: ViewStyle;
 } = StyleSheet.create({
   // The veil's press catcher is positioned, so it would cover the panel otherwise.
   overVeil: { zIndex: 1 },
@@ -279,6 +287,7 @@ export const dialogShellStyles: {
     height: 0,
     zIndex: FLOATING_Z_INDEX,
   },
+  portalBoundary: { display: 'contents' },
 });
 
 /** @internal The dialog without the sheet's drag, which `Dialog.ts` adds. */

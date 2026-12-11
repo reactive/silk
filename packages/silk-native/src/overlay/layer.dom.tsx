@@ -20,6 +20,7 @@ import {
   type FloatingLayerProps,
   withAnchor,
 } from './layer.js';
+import { PRESSES_STAY_INSIDE } from '../web/host.js';
 import { type FloatingSide, type Placement, placeFloating, placedStyle } from './place.js';
 
 /**
@@ -33,7 +34,8 @@ import { type FloatingSide, type Placement, placeFloating, placedStyle } from '.
  * moves focus in as it opens unless `onOpenAutoFocus` prevents it. Silk adds
  * closing on scrolling that moves the anchor and on resizing the window,
  * scrolling the item that gets focus on open into view, and handing focus
- * back to the anchor (not to what held focus before) as it closes holding it.
+ * back to the anchor (not to what held focus before; to the control inside
+ * the anchor focus came from, if any) as it closes holding it.
  */
 export function FloatingLayer({
   anchor,
@@ -88,9 +90,23 @@ export function FloatingLayer({
 
   useLayoutEffect(() => {
     const self = layer.current;
+    // A control inside the anchor that focus came in from (a tooltip's
+    // trigger is a box around one), which takes it back before the anchor.
+    let focusOrigin: HTMLElement | undefined;
+    const onFocusIn = ({ relatedTarget }: FocusEvent) => {
+      const anchorNode = anchorElement();
+      if (relatedTarget instanceof HTMLElement && anchorNode?.contains(relatedTarget)) {
+        focusOrigin = relatedTarget;
+      }
+    };
+    self?.addEventListener('focusin', onFocusIn);
     return () => {
+      self?.removeEventListener('focusin', onFocusIn);
       // Runs as it closes, before it leaves the page, so focus inside it is still there to see.
-      if (self?.contains(document.activeElement)) anchorElement()?.focus();
+      if (self?.contains(document.activeElement)) {
+        const anchorNode = anchorElement();
+        (focusOrigin && anchorNode?.contains(focusOrigin) ? focusOrigin : anchorNode)?.focus();
+      }
     };
   }, [client, host, anchor]);
 
@@ -158,6 +174,7 @@ export function FloatingLayer({
           if (onAnchor(event.target)) event.preventDefault();
         }}
         onDismiss={onDismiss}
+        {...PRESSES_STAY_INSIDE}
         style={{ ...styles.layer, ...(place ? placedStyle(place) : styles.unplaced) }}
       >
         {children}
@@ -166,6 +183,9 @@ export function FloatingLayer({
     host ? element(host) : document.body,
   );
 }
+
+/** On the web a `Popover`'s layer lets the press outside it go on too. */
+export const CatchingLayer: typeof FloatingLayer = FloatingLayer;
 
 const subscribeNever = () => () => {};
 const onClient = () => true;

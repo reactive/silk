@@ -28,11 +28,11 @@
       "Switch": 5700,
       "RadioGroup": 4100,
       "Field": 3200,
-      "Dialog": 6000,
-      "Popover": 9800,
+      "Dialog": 6200,
+      "Popover": 9900,
       "Listbox": 4600,
       "Slider": 8600,
-      "Tooltip": 11300,
+      "Tooltip": 11900,
       "Pager": 4300,
       "MotionList": 3300
     },
@@ -65,11 +65,11 @@
     }
   },
   "measured": {
-    "generatedAt": "2026-11-21T19:52:31.249Z",
-    "sharedBaselineGzip": 3398,
+    "generatedAt": "2026-12-11T22:36:08.892Z",
+    "sharedBaselineGzip": 3636,
     "css": {
-      "raw": 108402,
-      "gzip": 11825
+      "raw": 110835,
+      "gzip": 12248
     },
     "isolated": {
       "Button": {
@@ -78,7 +78,7 @@
       },
       "Dialog": {
         "raw": 44747,
-        "gzip": 15497
+        "gzip": 15495
       },
       "Tooltip": {
         "raw": 56988,
@@ -118,101 +118,101 @@
       },
       "Toast": {
         "raw": 41178,
-        "gzip": 13748
+        "gzip": 13749
       },
       "Identity": {
-        "raw": 13119,
-        "gzip": 5084
+        "raw": 13277,
+        "gzip": 5142
       },
       "MediaObject": {
-        "raw": 10276,
-        "gzip": 4106
+        "raw": 10434,
+        "gzip": 4165
       },
       "ActionBar": {
-        "raw": 34741,
-        "gzip": 12167
+        "raw": 34899,
+        "gzip": 12224
       },
       "StatGroup": {
-        "raw": 12274,
-        "gzip": 4819
+        "raw": 12432,
+        "gzip": 4878
       },
       "EmptyState": {
-        "raw": 10959,
-        "gzip": 4280
+        "raw": 11117,
+        "gzip": 4339
       },
       "PostCard": {
-        "raw": 47808,
-        "gzip": 15781
+        "raw": 47966,
+        "gzip": 15839
       },
       "Comment": {
-        "raw": 44755,
-        "gzip": 15084
+        "raw": 44913,
+        "gzip": 15143
       },
       "CommentThread": {
-        "raw": 46904,
-        "gzip": 15751
+        "raw": 47062,
+        "gzip": 15812
       },
       "Notification": {
-        "raw": 17138,
-        "gzip": 6200
+        "raw": 17296,
+        "gzip": 6259
       },
       "FeedItem": {
-        "raw": 56819,
-        "gzip": 18124
+        "raw": 56977,
+        "gzip": 18181
       },
       "ProfileCard": {
-        "raw": 23268,
-        "gzip": 7956
+        "raw": 23426,
+        "gzip": 8022
       },
       "SettingsPanel": {
-        "raw": 15301,
-        "gzip": 5736
+        "raw": 15459,
+        "gzip": 5797
       },
       "StatusDot": {
         "raw": 1296,
-        "gzip": 737
+        "gzip": 736
       }
     },
     "nativeIsolated": {
       "Box": {
-        "raw": 1834,
-        "gzip": 939
+        "raw": 1989,
+        "gzip": 995
       },
       "Stack": {
-        "raw": 2561,
-        "gzip": 1215
+        "raw": 2720,
+        "gzip": 1271
       },
       "Inline": {
-        "raw": 2589,
-        "gzip": 1198
+        "raw": 2750,
+        "gzip": 1251
       },
       "Text": {
-        "raw": 1981,
-        "gzip": 910
+        "raw": 2104,
+        "gzip": 979
       },
       "Pressable": {
-        "raw": 1644,
-        "gzip": 815
+        "raw": 1995,
+        "gzip": 1014
       },
       "Button": {
-        "raw": 5158,
-        "gzip": 2249
+        "raw": 5669,
+        "gzip": 2493
       },
       "Surface": {
-        "raw": 3582,
-        "gzip": 1493
+        "raw": 3940,
+        "gzip": 1670
       },
       "Card": {
-        "raw": 5057,
-        "gzip": 2122
+        "raw": 5570,
+        "gzip": 2364
       },
       "Heading": {
         "raw": 2760,
-        "gzip": 1270
+        "gzip": 1271
       },
       "Badge": {
-        "raw": 3013,
-        "gzip": 1441
+        "raw": 3174,
+        "gzip": 1500
       },
       "Separator": {
         "raw": 1389,
@@ -223,72 +223,76 @@
         "gzip": 1199
       },
       "StatusDot": {
-        "raw": 2004,
-        "gzip": 1013
+        "raw": 2165,
+        "gzip": 1067
       },
       "Skeleton": {
-        "raw": 3253,
-        "gzip": 1535
+        "raw": 4143,
+        "gzip": 1928
       },
       "Spinner": {
-        "raw": 3467,
-        "gzip": 1684
+        "raw": 4264,
+        "gzip": 2017
       },
       "Progress": {
-        "raw": 4349,
-        "gzip": 2083
+        "raw": 5063,
+        "gzip": 2373
       },
       "Input": {
-        "raw": 6484,
-        "gzip": 2621
+        "raw": 6639,
+        "gzip": 2681
       },
       "Textarea": {
-        "raw": 6838,
-        "gzip": 2710
+        "raw": 6995,
+        "gzip": 2770
       },
       "Checkbox": {
-        "raw": 9246,
-        "gzip": 3649
+        "raw": 9829,
+        "gzip": 3932
       },
       "Switch": {
-        "raw": 13068,
-        "gzip": 5344
+        "raw": 13542,
+        "gzip": 5576
       },
       "RadioGroup": {
-        "raw": 9523,
-        "gzip": 3744
+        "raw": 10106,
+        "gzip": 4024
       },
       "Field": {
-        "raw": 6955,
-        "gzip": 2979
+        "raw": 7262,
+        "gzip": 3111
       },
       "Dialog": {
-        "raw": 7069,
-        "gzip": 3118
+        "raw": 14984,
+        "gzip": 6100
       },
       "Popover": {
-        "raw": 28858,
-        "gzip": 9577
+        "raw": 29391,
+        "gzip": 9809
       },
       "Listbox": {
-        "raw": 10172,
-        "gzip": 4293
+        "raw": 10742,
+        "gzip": 4549
       },
       "Slider": {
-        "raw": 12373,
-        "gzip": 5261
+        "raw": 21189,
+        "gzip": 8486
       },
       "Tooltip": {
-        "raw": 32665,
-        "gzip": 10912
+        "raw": 34939,
+        "gzip": 11804
       },
       "Pager": {
-        "raw": 8303,
-        "gzip": 3572
+        "raw": 10223,
+        "gzip": 4293
+      },
+      "MotionList": {
+        "raw": 6985,
+        "gzip": 3242
       }
     },
     "ssr": {
-      "medianMs": 0.91
+      "medianMs": 1.228
     }
   }
 }
