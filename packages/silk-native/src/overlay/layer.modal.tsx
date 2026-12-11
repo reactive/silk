@@ -20,6 +20,7 @@ import {
   type PlaceOptions,
   placedStyle,
   placeFloating,
+  sameBox,
   sameSize,
   type Size,
 } from './place.js';
@@ -137,15 +138,21 @@ function usePlace(
   // The anchor's box as measured, when it isn't given.
   const [measured, setMeasured] = useState<Box>();
   const inWindow = given ?? measured;
-  // Measured only while no box is given; a new given box needs no measuring. Measured again
-  // as its window's box or the host's corner moves (the window laid out anew), which may move it.
+  // Measured only while no box is given; a new given box needs no measuring.
   const measures = !given;
-  useLayoutEffect(() => {
-    if (!measures) return;
-    return withAnchor(anchor, (view) =>
-      view.measureInWindow((x, y, width, height) => setMeasured({ x, y, width, height })),
-    );
-  }, [anchor, measures, room, origin]);
+  useLayoutEffect(
+    () => {
+      if (!measures) return;
+      return withAnchor(anchor, (view) =>
+        view.measureInWindow((x, y, width, height) => {
+          const now = { x, y, width, height };
+          setMeasured((was) => (was && sameBox(was, now) ? was : now));
+        }),
+      );
+    },
+    // `room` and `origin` too: the window laid out anew may have moved the anchor.
+    [anchor, measures, room, origin],
+  );
   const [natural, setNatural] = useState<Size>();
   const [size, setSize] = useState<Size>();
   const anchorBox = inWindow &&
