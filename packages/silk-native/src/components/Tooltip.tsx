@@ -36,6 +36,7 @@ import {
   WEB,
   type WebClickEvent,
   type WebFocusEvent,
+  type WebPointerDownEvent,
   webDocument,
   webNode,
 } from '../web/host.js';
@@ -81,7 +82,7 @@ interface TooltipContextValue {
    * popover's surface), which mustn't close the tooltip before its click
    * decides. A tap's mousedown comes as the finger lifts, still inside the press.
    */
-  readonly pressStarted: (event: PointerDown) => void;
+  readonly pressStarted: (event: WebPointerDownEvent) => void;
   readonly pressEnded: () => void;
   /**
    * Whether the click landing now is a tap's (a finger's or pen's), which
@@ -93,10 +94,6 @@ interface TooltipContextValue {
   readonly clickedByTap: () => boolean;
 }
 
-/** A pointerdown, as react-native-web's handlers get it. */
-type PointerDown = {
-  readonly nativeEvent: { readonly pointerType: string; readonly button: number };
-};
 
 const TooltipContext = createContext<TooltipContextValue | null>(null);
 /** The delay a `Tooltip.Provider` sets for the tooltips inside it. */
@@ -167,7 +164,10 @@ function TooltipRoot({
 
   const pressEnded = useCallback((event?: { readonly type: string }) => {
     pressing.current = false;
-    // Only the press's own click, landing now, may still ask whether it was a tap.
+    // Only the press's own click, landing now, may still ask whether it was a
+    // tap: this capture listener hears it before the trigger's or tooltip's
+    // `onClick`, so it forgets the tap after them, in case none asks (the
+    // click landed elsewhere, or a pressable inside took it).
     if (event?.type === 'click') {
       setTimeout(() => {
         tapping.current = false;
@@ -180,7 +180,7 @@ function TooltipRoot({
     }
   }, []);
   const pressStarted = useCallback(
-    ({ nativeEvent }: PointerDown) => {
+    ({ nativeEvent }: WebPointerDownEvent) => {
       if (nativeEvent.button !== 0) return;
       pressing.current = true;
       tapping.current = nativeEvent.pointerType !== 'mouse';
@@ -498,7 +498,13 @@ function TooltipContent({
       collisionPadding={collisionPadding}
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
-      <View ref={ref} role="tooltip" {...rest} {...own} style={[mapTooltipStyle(theme), style]}>
+      <View
+        ref={ref}
+        role="tooltip"
+        {...rest}
+        {...own}
+        style={[mapTooltipStyle(theme), style]}
+      >
         {typeof children === 'string' || typeof children === 'number' ? (
           <Text role="label">{children}</Text>
         ) : (

@@ -180,7 +180,7 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
   expect(presses).toEqual([1]);
 });
 
-test('in a pressable row, a click on the trigger with no tap before it presses the row', () => {
+test('in a pressable row, a click on the trigger with no tap before it presses the row', async () => {
   const presses: number[] = [];
   render(<Row presses={presses} />);
   // Assistive tech clicks what lies at the row's center, with no press before it.
@@ -195,6 +195,12 @@ test('in a pressable row, a click on the trigger with no tap before it presses t
   fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 2 });
   fireEvent.click(screen.getByText('12%'));
   expect(presses).toEqual([1, 1, 1]);
+  // Nor after a tap whose click landed elsewhere (the finger moved off).
+  fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'touch', button: 0 });
+  fireEvent.click(document.body);
+  await tick();
+  fireEvent.click(screen.getByText('12%'));
+  expect(presses).toEqual([1, 1, 1, 1]);
 });
 
 test("in a pressable row, a mouse's click on the trigger presses the row and one on the tooltip keeps it", () => {

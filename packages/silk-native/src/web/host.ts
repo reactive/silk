@@ -69,6 +69,11 @@ export interface WebKeyEvent {
   readonly defaultPrevented: boolean;
 }
 
+/** A pointerdown, as react-native-web's `onPointerDown` gets it. */
+export interface WebPointerDownEvent {
+  readonly nativeEvent: { readonly pointerType: string; readonly button: number };
+}
+
 /** A click, as the page's listeners and react-native-web's `onClick` get it. */
 export interface WebClickEvent {
   stopPropagation(): void;
