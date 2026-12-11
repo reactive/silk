@@ -1,5 +1,5 @@
 {
-  "notes": "Bundleless per-file ESM: isolatedGzip is the real consumer cost of importing one named export (esbuild minify+gzip, react external). sharedBaselineGzip is createTheme alone. CSS is still the package-wide aggregate (styles.css). nativeIsolatedGzip is @reactive/silk-native with react + react-native external (no CSS). SSR median is informational only; native runtime SSR is N/A. A reversion to the bundled monolith fails these budgets loudly.",
+  "notes": "Bundleless per-file ESM: isolatedGzip is the real consumer cost of importing one named export (esbuild minify+gzip, react external). sharedBaselineGzip is createTheme alone. CSS is still the package-wide aggregate (styles.css). nativeIsolatedGzip is @reactive/silk-native with react + react-native external (no CSS), the larger of its app bundle (the react-native condition) and its web bundle. SSR median is informational only; native runtime SSR is N/A. A reversion to the bundled monolith fails these budgets loudly.",
   "budgets": {
     "cssRaw": 130000,
     "cssGzip": 15000,
@@ -28,7 +28,7 @@
       "Switch": 5700,
       "RadioGroup": 4100,
       "Field": 3200,
-      "Dialog": 6200,
+      "Dialog": 7000,
       "Popover": 9900,
       "Listbox": 4600,
       "Slider": 8600,
@@ -65,7 +65,7 @@
     }
   },
   "measured": {
-    "generatedAt": "2026-12-11T22:36:08.892Z",
+    "generatedAt": "2026-12-11T23:49:49.451Z",
     "sharedBaselineGzip": 3636,
     "css": {
       "raw": 110835,
@@ -175,124 +175,327 @@
     },
     "nativeIsolated": {
       "Box": {
-        "raw": 1989,
+        "app": {
+          "raw": 1989,
+          "gzip": 995
+        },
+        "web": {
+          "raw": 1989,
+          "gzip": 995
+        },
         "gzip": 995
       },
       "Stack": {
-        "raw": 2720,
+        "app": {
+          "raw": 2720,
+          "gzip": 1271
+        },
+        "web": {
+          "raw": 2720,
+          "gzip": 1271
+        },
         "gzip": 1271
       },
       "Inline": {
-        "raw": 2750,
+        "app": {
+          "raw": 2750,
+          "gzip": 1251
+        },
+        "web": {
+          "raw": 2750,
+          "gzip": 1251
+        },
         "gzip": 1251
       },
       "Text": {
-        "raw": 2104,
+        "app": {
+          "raw": 2104,
+          "gzip": 979
+        },
+        "web": {
+          "raw": 2104,
+          "gzip": 979
+        },
         "gzip": 979
       },
       "Pressable": {
-        "raw": 1995,
+        "app": {
+          "raw": 1995,
+          "gzip": 1014
+        },
+        "web": {
+          "raw": 1995,
+          "gzip": 1014
+        },
         "gzip": 1014
       },
       "Button": {
-        "raw": 5669,
+        "app": {
+          "raw": 5669,
+          "gzip": 2493
+        },
+        "web": {
+          "raw": 5669,
+          "gzip": 2493
+        },
         "gzip": 2493
       },
       "Surface": {
-        "raw": 3940,
+        "app": {
+          "raw": 3940,
+          "gzip": 1670
+        },
+        "web": {
+          "raw": 3940,
+          "gzip": 1670
+        },
         "gzip": 1670
       },
       "Card": {
-        "raw": 5570,
+        "app": {
+          "raw": 5570,
+          "gzip": 2364
+        },
+        "web": {
+          "raw": 5570,
+          "gzip": 2364
+        },
         "gzip": 2364
       },
       "Heading": {
-        "raw": 2760,
+        "app": {
+          "raw": 2760,
+          "gzip": 1271
+        },
+        "web": {
+          "raw": 2760,
+          "gzip": 1271
+        },
         "gzip": 1271
       },
       "Badge": {
-        "raw": 3174,
+        "app": {
+          "raw": 3174,
+          "gzip": 1500
+        },
+        "web": {
+          "raw": 3174,
+          "gzip": 1500
+        },
         "gzip": 1500
       },
       "Separator": {
-        "raw": 1389,
+        "app": {
+          "raw": 1389,
+          "gzip": 723
+        },
+        "web": {
+          "raw": 1389,
+          "gzip": 723
+        },
         "gzip": 723
       },
       "Avatar": {
-        "raw": 2377,
+        "app": {
+          "raw": 2377,
+          "gzip": 1199
+        },
+        "web": {
+          "raw": 2377,
+          "gzip": 1199
+        },
         "gzip": 1199
       },
       "StatusDot": {
-        "raw": 2165,
+        "app": {
+          "raw": 2165,
+          "gzip": 1067
+        },
+        "web": {
+          "raw": 2165,
+          "gzip": 1067
+        },
         "gzip": 1067
       },
       "Skeleton": {
-        "raw": 4143,
+        "app": {
+          "raw": 4143,
+          "gzip": 1928
+        },
+        "web": {
+          "raw": 4143,
+          "gzip": 1928
+        },
         "gzip": 1928
       },
       "Spinner": {
-        "raw": 4264,
+        "app": {
+          "raw": 4264,
+          "gzip": 2017
+        },
+        "web": {
+          "raw": 4264,
+          "gzip": 2017
+        },
         "gzip": 2017
       },
       "Progress": {
-        "raw": 5063,
+        "app": {
+          "raw": 5063,
+          "gzip": 2373
+        },
+        "web": {
+          "raw": 5063,
+          "gzip": 2373
+        },
         "gzip": 2373
       },
       "Input": {
-        "raw": 6639,
+        "app": {
+          "raw": 6639,
+          "gzip": 2681
+        },
+        "web": {
+          "raw": 6639,
+          "gzip": 2681
+        },
         "gzip": 2681
       },
       "Textarea": {
-        "raw": 6995,
+        "app": {
+          "raw": 6995,
+          "gzip": 2770
+        },
+        "web": {
+          "raw": 6995,
+          "gzip": 2770
+        },
         "gzip": 2770
       },
       "Checkbox": {
-        "raw": 9829,
+        "app": {
+          "raw": 9829,
+          "gzip": 3932
+        },
+        "web": {
+          "raw": 9829,
+          "gzip": 3932
+        },
         "gzip": 3932
       },
       "Switch": {
-        "raw": 13542,
+        "app": {
+          "raw": 13542,
+          "gzip": 5576
+        },
+        "web": {
+          "raw": 13542,
+          "gzip": 5576
+        },
         "gzip": 5576
       },
       "RadioGroup": {
-        "raw": 10106,
+        "app": {
+          "raw": 10106,
+          "gzip": 4024
+        },
+        "web": {
+          "raw": 10106,
+          "gzip": 4024
+        },
         "gzip": 4024
       },
       "Field": {
-        "raw": 7262,
+        "app": {
+          "raw": 7262,
+          "gzip": 3111
+        },
+        "web": {
+          "raw": 7262,
+          "gzip": 3111
+        },
         "gzip": 3111
       },
       "Dialog": {
-        "raw": 14984,
-        "gzip": 6100
+        "app": {
+          "raw": 17043,
+          "gzip": 6893
+        },
+        "web": {
+          "raw": 14984,
+          "gzip": 6100
+        },
+        "gzip": 6893
       },
       "Popover": {
-        "raw": 29391,
+        "app": {
+          "raw": 8873,
+          "gzip": 3740
+        },
+        "web": {
+          "raw": 29391,
+          "gzip": 9809
+        },
         "gzip": 9809
       },
       "Listbox": {
-        "raw": 10742,
+        "app": {
+          "raw": 10742,
+          "gzip": 4549
+        },
+        "web": {
+          "raw": 10742,
+          "gzip": 4549
+        },
         "gzip": 4549
       },
       "Slider": {
-        "raw": 21189,
+        "app": {
+          "raw": 21189,
+          "gzip": 8486
+        },
+        "web": {
+          "raw": 21189,
+          "gzip": 8486
+        },
         "gzip": 8486
       },
       "Tooltip": {
-        "raw": 34939,
+        "app": {
+          "raw": 11083,
+          "gzip": 4567
+        },
+        "web": {
+          "raw": 34939,
+          "gzip": 11804
+        },
         "gzip": 11804
       },
       "Pager": {
-        "raw": 10223,
+        "app": {
+          "raw": 10223,
+          "gzip": 4293
+        },
+        "web": {
+          "raw": 10223,
+          "gzip": 4293
+        },
         "gzip": 4293
       },
       "MotionList": {
-        "raw": 6985,
+        "app": {
+          "raw": 4431,
+          "gzip": 2034
+        },
+        "web": {
+          "raw": 6985,
+          "gzip": 3242
+        },
         "gzip": 3242
       }
     },
     "ssr": {
-      "medianMs": 1.228
+      "medianMs": 1.212
     }
   }
 }

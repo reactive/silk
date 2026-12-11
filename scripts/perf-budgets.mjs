@@ -40,6 +40,7 @@ async function measureIsolatedJs(
     entryPath = silkEntry,
     external = ['react', 'react-dom', 'react/jsx-runtime'],
     prefix = '',
+    conditions = [],
   } = {},
 ) {
   const entry = join(tmpDir, `${prefix}${exportName}.entry.mjs`);
@@ -52,6 +53,7 @@ async function measureIsolatedJs(
     bundle: true,
     format: 'esm',
     platform: 'browser',
+    conditions,
     minify: true,
     outfile: join(tmpDir, `${prefix}${exportName}.bundle.js`),
     write: false,
@@ -61,6 +63,35 @@ async function measureIsolatedJs(
   });
   const raw = result.outputFiles[0].contents;
   return { raw: raw.length, gzip: gzipBytes(raw) };
+}
+
+/**
+ * A silk-native component on each platform: its `#…` imports pick a file by the
+ * `react-native` condition, so an app (Metro) and the web (react-native-web) each
+ * load files the other never does. Its budget holds the larger of the two.
+ */
+async function measureNativeJs(exportName, tmpDir) {
+  const options = {
+    entryPath: nativeEntry,
+    // Peers too: the consumer already has them.
+    external: [
+      'react',
+      'react/jsx-runtime',
+      'react-native',
+      'react-native-gesture-handler',
+      'react-native-reanimated',
+      'react-native-worklets',
+    ],
+  };
+  const [app, web] = await Promise.all([
+    measureIsolatedJs(exportName, tmpDir, {
+      ...options,
+      conditions: ['react-native'],
+      prefix: 'native-app-',
+    }),
+    measureIsolatedJs(exportName, tmpDir, { ...options, prefix: 'native-web-' }),
+  ]);
+  return { app, web, gzip: Math.max(app.gzip, web.gzip) };
 }
 
 function measureCss() {
@@ -175,19 +206,7 @@ async function main() {
         Promise.all(
           nativeComponents.map(async (name) => [
             name,
-            await measureIsolatedJs(name, tmpDir, {
-              entryPath: nativeEntry,
-              // Peers too: the consumer already has them.
-              external: [
-                'react',
-                'react/jsx-runtime',
-                'react-native',
-                'react-native-gesture-handler',
-                'react-native-reanimated',
-                'react-native-worklets',
-              ],
-              prefix: 'native-',
-            }),
+            await measureNativeJs(name, tmpDir),
           ]),
         ),
       ]);
@@ -212,11 +231,10 @@ async function main() {
         `  ${name.padEnd(14)} gzip: ${isolated[name].gzip} B (raw ${isolated[name].raw})`,
       );
     }
-    console.log('  native (react + react-native external; CSS N/A):');
+    console.log('  native (react + react-native external; CSS N/A), app / web:');
     for (const name of nativeComponents) {
-      console.log(
-        `  native ${name.padEnd(8)} gzip: ${nativeIsolated[name].gzip} B (raw ${nativeIsolated[name].raw})`,
-      );
+      const { app, web } = nativeIsolated[name];
+      console.log(`  native ${name.padEnd(8)} gzip: ${app.gzip} / ${web.gzip} B`);
     }
     console.log(`  SSR median (informational): ${ssr.medianMs} ms`);
 
@@ -253,7 +271,9 @@ async function main() {
           continue;
         }
         if (nativeIsolated[name].gzip > max) {
-          fail(`native ${name} gzip ${nativeIsolated[name].gzip} > budget ${max}`);
+          fail(
+            `native ${name} gzip ${nativeIsolated[name].gzip} > budget ${max} (app or web)`,
+          );
         }
       }
       if (ssr.medianMs > budgets.ssrMedianMsSoft) {
