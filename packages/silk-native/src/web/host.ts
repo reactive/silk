@@ -25,7 +25,6 @@ export interface WebKeyDownEvent {
   /** The element whose handler hears it. */
   readonly currentTarget?: unknown;
   preventDefault(): void;
-  stopPropagation(): void;
   /** Whether a handler that heard it first called `preventDefault()`. */
   isDefaultPrevented?(): boolean;
 }
@@ -46,6 +45,7 @@ export interface WebNode {
   /** A bit mask; `FOLLOWING` set when `other` comes after it in the page. */
   compareDocumentPosition?(other: WebNode): number;
   matches?(selector: string): boolean;
+  closest?(selector: string): WebNode | null;
   readonly ownerDocument?: WebDocument;
 }
 
@@ -73,35 +73,57 @@ export interface WebKeyEvent {
 export interface WebClickEvent {
   stopPropagation(): void;
   preventDefault(): void;
+  /** Where it landed. */
+  readonly target?: unknown;
+  /** The element whose handler hears it. */
+  readonly currentTarget?: unknown;
 }
 
 const stop = (event: { stopPropagation(): void }): void => event.stopPropagation();
 
 /**
+ * Ends a click a view took: nothing around it hears it, and a link around
+ * it doesn't follow its `href` either (a link inside it still does).
+ */
+const endClick = (event: WebClickEvent): void => {
+  event.stopPropagation();
+  const link = webNode(event.target).closest?.('a[href]');
+  if (link && !webNode(event.currentTarget).contains(link)) event.preventDefault();
+};
+
+/**
  * On the web, react-native-web presses a pressable on the click, which
  * bubbles past whatever took the press. Spread on a view that takes taps
- * itself (a tooltip's trigger) so its click ends there, as a pressable's does:
- * a pressable inside still takes its own, as it stops its click first.
+ * itself (a tooltip's trigger) so its click ends there, as a pressable's does,
+ * a link around it included: a pressable inside still takes its own, as it
+ * stops its click first.
  * Nothing on native, where only the view that takes the responder presses.
  * A page listener that must hear these clicks, or the keys
  * `PRESSES_STAY_INSIDE` stops, listens in the capture phase, as
  * `swallowDragClick` does.
  */
-export const CLICK_ENDS_HERE: { readonly onClick: typeof stop } | undefined = WEB
-  ? { onClick: stop }
+export const CLICK_ENDS_HERE: { readonly onClick: typeof endClick } | undefined = WEB
+  ? { onClick: endClick }
   : undefined;
+
+/** A key pressed inside a portal, as its root hears it. */
+interface PressKeyEvent {
+  readonly nativeEvent: { readonly key: string };
+  stopPropagation(): void;
+}
 
 /** The keys react-native-web presses on. */
 const PRESS_KEYS: ReadonlySet<string> = new Set(['Enter', ' ', 'Spacebar']);
 
 /**
- * Spread on the root of a portal (a floating layer, a dialog): React bubbles
- * its events out into the tree of whatever rendered it, so a click or an
- * Enter or Space inside it (react-native-web presses on either) would press
- * a pressable around its owner, such as the list row that opened it.
+ * Spread on the root of a portal (a floating layer), or on a view around it
+ * (a dialog's `Modal`, whose own boxes take focus): React bubbles its events
+ * out into the tree of whatever rendered it, so a click or an Enter or Space
+ * inside it (react-native-web presses on either) would press a pressable
+ * around its owner, such as the list row that opened it.
  */
 export const PRESSES_STAY_INSIDE:
-  | { readonly onClick: typeof stop; readonly onKeyDown: (event: WebKeyDownEvent) => void }
+  | { readonly onClick: typeof stop; readonly onKeyDown: (event: PressKeyEvent) => void }
   | undefined = WEB
   ? {
       onClick: stop,

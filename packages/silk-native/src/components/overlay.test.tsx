@@ -115,7 +115,6 @@ dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing 
         <BaseDialog.Root open onOpenChange={() => {}}>
           <BaseDialog.Content>
             <BaseDialog.Title>Message</BaseDialog.Title>
-            <View focusable testID="body" />
           </BaseDialog.Content>
         </BaseDialog.Root>
       </Pressable>
@@ -123,11 +122,12 @@ dialogTest('A click or Enter in a Dialog inside a pressable row presses nothing 
   );
   // React bubbles the click out of the Modal's portal to the row that renders the dialog.
   fireEvent.click(screen.getByText('Message'));
-  // And Enter, which react-native-web presses on from any focused element.
-  const body = screen.getByTestId('body');
-  act(() => body.focus());
-  fireEvent.keyDown(body, { key: 'Enter' });
-  fireEvent.keyUp(body, { key: 'Enter' });
+  // And Enter, which react-native-web presses on from any focused element: with
+  // nothing to focus inside, the Modal's focus trap focuses its own box.
+  const trap = document.activeElement!;
+  expect(trap.contains(screen.getByText('Message'))).toBe(true);
+  fireEvent.keyDown(trap, { key: 'Enter' });
+  fireEvent.keyUp(trap, { key: 'Enter' });
   expect(presses).toEqual([]);
 });
 

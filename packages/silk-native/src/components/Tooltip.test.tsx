@@ -1,5 +1,6 @@
 import { expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Text as RNText } from 'react-native';
 import { SilkProvider } from '../theme/SilkProvider.js';
 import { Field } from './Field.js';
 import { Pressable } from './Pressable.js';
@@ -146,6 +147,28 @@ test('in a pressable row, a press on the trigger opens it and presses nothing el
   // The rest of the row keeps its press.
   click(screen.getByRole('button', { name: 'Apple' }));
   expect(presses).toEqual([1]);
+});
+
+test('in a link, a press on the trigger opens it and follows no link', () => {
+  const follows: number[] = [];
+  render(
+    <SilkProvider>
+      <RNText href="/orders/apple" onPress={() => follows.push(1)}>
+        Apple{' '}
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            <Text>12%</Text>
+          </Tooltip.Trigger>
+          <Tooltip.Content>Share of this week's orders</Tooltip.Content>
+        </Tooltip.Root>
+      </RNText>
+    </SilkProvider>,
+  );
+  click(screen.getByText('12%'));
+  expect(tip()).not.toBeNull();
+  expect(follows).toEqual([]);
+  // `fireEvent` answers whether nothing prevented the click's default: the browser following the href.
+  expect(fireEvent.click(screen.getByText('12%'))).toBe(false);
 });
 
 test("an enabled field's label keeps its press, and a disabled one's opens it", async () => {
