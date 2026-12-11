@@ -5,6 +5,7 @@ import {
   type Theme,
 } from '@reactive/silk-core';
 import {
+  type Context,
   createContext,
   useContext,
   useMemo,
@@ -18,7 +19,9 @@ export interface ThemeContextValue {
   readonly density: DensityName;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+/** @internal What `useTheme` reads; a floating layer hosted elsewhere provides it again. */
+export const ThemeContext: Context<ThemeContextValue | null> =
+  createContext<ThemeContextValue | null>(null);
 
 export interface ThemeProviderProps {
   /**

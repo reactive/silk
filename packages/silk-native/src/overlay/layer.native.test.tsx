@@ -1,0 +1,233 @@
+import { createTheme } from '@reactive/silk-core';
+import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { type ComponentRef, type JSX, useRef, useState } from 'react';
+import { BackHandler, View } from 'react-native';
+import { setPrefersReducedMotion } from '../../../../test/rstest-setup';
+import * as host from '../web/host.js' with { rstest: 'importActual' };
+
+// Native's layers and its trigger, drawn through react-native-web: the layer
+// is chosen as on native, and the components take presses as they do there.
+rs.mock('#floating-layer', () => rs.requireActual('./layer.modal.tsx'));
+rs.mock('../web/host.js', () => ({ ...host, WEB: false }));
+// React Native's text context, which react-native-web lacks.
+rs.mock('../components/inText.js', () => ({ useInText: () => false }));
+
+const { BaseDialog } = await import('../components/Dialog/BaseDialog.js');
+const { Popover } = await import('../components/Popover.js');
+const { Pressable } = await import('../components/Pressable.js');
+const { Text } = await import('../components/Text.js');
+const { Tooltip } = await import('../components/Tooltip.js');
+const { SilkProvider } = await import('../theme/SilkProvider.js');
+
+// react-native-web's BackHandler only warns; each test that hears back stands in its own.
+beforeEach(() => {
+  rs.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove: () => {} });
+});
+afterEach(() => {
+  rs.restoreAllMocks();
+  setPrefersReducedMotion(false);
+});
+
+/** A press through react-native-web's responder system, which listens for mouse events. */
+function press(element: HTMLElement) {
+  fireEvent.mouseDown(element, { button: 0, buttons: 1 });
+  fireEvent.mouseUp(element, { button: 0 });
+  fireEvent.click(element);
+}
+
+/**
+ * A finger's tap: its touch starts (which a host hears first, in the capture
+ * phase), then the responder takes it. react-native-web presses a Pressable
+ * on the click that follows, which native has none of: `click` adds it, for
+ * a tap meant to press one.
+ */
+function tap(element: HTMLElement, { click = true } = {}) {
+  const { left, top } = element.getBoundingClientRect();
+  const touch = {
+    identifier: 0,
+    target: element,
+    pageX: left,
+    pageY: top,
+    clientX: left,
+    clientY: top,
+    force: 1,
+  };
+  fireEvent.touchStart(element, { touches: [touch], changedTouches: [touch] });
+  fireEvent.touchEnd(element, { touches: [], changedTouches: [touch] });
+  if (click) fireEvent.click(element);
+}
+/** A tap on a tooltip's trigger or the tooltip, which only the responder takes on native. */
+const tapOwn = (element: HTMLElement) => tap(element, { click: false });
+
+const tip = () => screen.queryByRole('tooltip');
+
+/** A pressable row with a tooltip on a number in it. */
+function Row({ presses }: { readonly presses: number[] }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Order"
+      onPress={() => presses.push(1)}
+    >
+      <Text>Order 12</Text>
+      <Tooltip.Root>
+        <Tooltip.Trigger testID="trigger">
+          <Text>3 days</Text>
+        </Tooltip.Trigger>
+        <Tooltip.Content>Time to ship</Tooltip.Content>
+      </Tooltip.Root>
+    </Pressable>
+  );
+}
+
+test('one tap outside an open tooltip closes it and presses what it landed on', () => {
+  const presses: number[] = [];
+  const others: number[] = [];
+  render(
+    <SilkProvider>
+      <Row presses={presses} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Next"
+        onPress={() => others.push(1)}
+      />
+    </SilkProvider>,
+  );
+  tapOwn(screen.getByTestId('trigger'));
+  expect(tip()?.textContent).toBe('Time to ship');
+  tap(screen.getByRole('button', { name: 'Next' }));
+  expect(tip()).toBeNull();
+  expect(others).toEqual([1]);
+  // And on the row around its trigger, which presses the row.
+  tapOwn(screen.getByTestId('trigger'));
+  tap(screen.getByText('Order 12'));
+  expect(tip()).toBeNull();
+  expect(presses).toEqual([1]);
+});
+
+test('a tap on the trigger or the tooltip closes it, pressing nothing under them', () => {
+  const presses: number[] = [];
+  render(
+    <SilkProvider>
+      <Row presses={presses} />
+    </SilkProvider>,
+  );
+  const trigger = screen.getByTestId('trigger');
+  tapOwn(trigger);
+  tapOwn(trigger);
+  expect(tip()).toBeNull();
+  tapOwn(trigger);
+  tapOwn(tip()!);
+  expect(tip()).toBeNull();
+});
+
+test('a popover still takes the tap outside it, which only closes it', () => {
+  const presses: number[] = [];
+  function Menu() {
+    const [open, setOpen] = useState(true);
+    const anchor = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <Popover.Root open={open} onOpenChange={setOpen} anchor={anchor}>
+        <View ref={anchor} />
+        <Popover.Content>
+          <Text>Sort by date</Text>
+        </Popover.Content>
+      </Popover.Root>
+    );
+  }
+  render(
+    <SilkProvider>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Next"
+        onPress={() => presses.push(1)}
+      />
+      <Menu />
+    </SilkProvider>,
+  );
+  expect(screen.getByText('Sort by date')).toBeTruthy();
+  // The press lands on the Modal's catcher over the page.
+  press(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByText('Sort by date')).toBeNull();
+  expect(presses).toEqual([]);
+});
+
+test("in a dialog it draws in the dialog's window, and back closes it before the dialog", () => {
+  // Shown at once: react-native-web's Modal hears Escape once its fade-in ends.
+  setPrefersReducedMotion(true);
+  const closes: number[] = [];
+  render(
+    <SilkProvider>
+      <BaseDialog.Root open onOpenChange={() => closes.push(1)}>
+        <BaseDialog.Content>
+          <BaseDialog.Title>Shipping</BaseDialog.Title>
+          <Tooltip.Root defaultOpen>
+            <Tooltip.Trigger>
+              <Text>3 days</Text>
+            </Tooltip.Trigger>
+            <Tooltip.Content>Time to ship</Tooltip.Content>
+          </Tooltip.Root>
+        </BaseDialog.Content>
+      </BaseDialog.Root>
+    </SilkProvider>,
+  );
+  expect(document.querySelector('[aria-modal="true"]')!.contains(tip())).toBe(true);
+  // react-native-web's Modal asks to close on Escape, as Android's back does.
+  const escape = () => {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.keyUp(document.activeElement ?? document.body, { key: 'Escape' });
+  };
+  escape();
+  expect(tip()).toBeNull();
+  expect(closes).toEqual([]);
+  escape();
+  expect(closes).toEqual([1]);
+});
+
+test("Android's back closes the tooltip first, and is left to the app once it has", () => {
+  const handlers: (() => boolean | null | undefined)[] = [];
+  rs.spyOn(BackHandler, 'addEventListener').mockImplementation((_, handler) => {
+    handlers.push(handler);
+    return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
+  });
+  render(
+    <SilkProvider>
+      <Row presses={[]} />
+    </SilkProvider>,
+  );
+  tapOwn(screen.getByTestId('trigger'));
+  expect(handlers).toHaveLength(1);
+  let handled: boolean | null | undefined;
+  act(() => {
+    handled = handlers[0]!();
+  });
+  expect(handled).toBe(true);
+  expect(tip()).toBeNull();
+  expect(handlers).toHaveLength(0);
+});
+
+test('a nested theme draws its tooltips in that theme, in the host at the root', () => {
+  const dark = createTheme({ colorScheme: 'dark' });
+  const shown = (
+    <Tooltip.Root defaultOpen>
+      <Tooltip.Trigger>
+        <Text>3 days</Text>
+      </Tooltip.Trigger>
+      <Tooltip.Content>Time to ship</Tooltip.Content>
+    </Tooltip.Root>
+  );
+  const background = (ui: JSX.Element) => {
+    const { unmount } = render(ui);
+    const color = tip()!.style.backgroundColor;
+    unmount();
+    return color;
+  };
+  const nested = background(
+    <SilkProvider>
+      <SilkProvider theme={dark}>{shown}</SilkProvider>
+    </SilkProvider>,
+  );
+  expect(nested).toBe(background(<SilkProvider theme={dark}>{shown}</SilkProvider>));
+  expect(nested).not.toBe(background(<SilkProvider>{shown}</SilkProvider>));
+});

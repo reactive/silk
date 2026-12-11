@@ -117,6 +117,7 @@ function PopoverContent({
   });
   return (
     <FloatingLayer
+      modal
       anchor={popover.anchor}
       onDismiss={popover.close}
       side={side}

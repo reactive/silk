@@ -5,6 +5,7 @@ import {
   type ComponentRef,
   type CSSProperties,
   type JSX,
+  type ReactNode,
   useEffect,
   useContext,
   useLayoutEffect,
@@ -22,6 +23,22 @@ import {
 } from './layer.js';
 import { PRESSES_STAY_INSIDE } from '../web/host.js';
 import { type FloatingSide, type Placement, placeFloating, placedStyle } from './place.js';
+
+/**
+ * Native's hosts for non-modal layers; the web's layers portal to the page
+ * (or a `Dialog`'s host, `FloatingHostContext`), so these only pass `children` through.
+ */
+export function FloatingRoot({ children }: { readonly children: ReactNode }): JSX.Element {
+  return <>{children}</>;
+}
+export function LayerWindow({
+  children,
+}: {
+  readonly host?: unknown;
+  readonly children: ReactNode;
+}): JSX.Element {
+  return <>{children}</>;
+}
 
 /**
  * The web's floating layer (react-native-web): a non-modal layer in a portal
