@@ -329,7 +329,9 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
         // A tap opened the tooltip and presses nothing around it. A mouse, which
         // opens it by resting, clicks what is around it, as on any text there.
         onClick: (event) => {
+          // A click with no press before it (assistive tech) is no mouse's.
           if (pointer.current !== 'mouse') endClick(event);
+          pointer.current = undefined;
         },
         // Focus moving to another control inside keeps it open.
         onBlur: (event) => {
@@ -359,6 +361,7 @@ function BoxTrigger({ ref, children, ...rest }: TooltipTriggerProps): JSX.Elemen
 type ContentHandlers =
   | 'onPointerEnter'
   | 'onPointerLeave'
+  | 'onPointerDown'
   | 'onStartShouldSetResponder'
   | 'onResponderRelease';
 
@@ -387,7 +390,7 @@ export interface TooltipContentProps
  * A short line beside the trigger while open, on the floating layer
  * `Popover` uses: on the web it never takes focus and a mouse can move onto
  * it without closing it; on native it is a transparent Modal a tap anywhere
- * closes. A tap on it closes it on both.
+ * closes. A tap on it closes it on both; a mouse's click doesn't.
  */
 function TooltipContent({
   side = 'top',
@@ -402,6 +405,8 @@ function TooltipContent({
   const { open, anchor, spot, boxless, openNow, closeNow, closeAfterGrace } =
     useTooltip('Content');
   const { theme } = useTheme();
+  // The pointer pressing it: a mouse resting on it may click or select its text.
+  const pointer = useRef<string>(undefined);
   // A trigger inside text has no box: only a tap gives it one to open beside.
   // Opened by `open` alone it would be an unplaced layer taking the next tap, so it waits.
   if (!open || (boxless && !spot)) return null;
@@ -414,10 +419,15 @@ function TooltipContent({
       onPointerLeave: (event) => {
         if (event.nativeEvent.pointerType === 'mouse') closeAfterGrace();
       },
+      onPointerDown: (event) => {
+        pointer.current = event.nativeEvent.pointerType;
+      },
     }),
     // A tap that nothing inside takes closes it.
     onStartShouldSetResponder: () => true,
-    onResponderRelease: closeNow,
+    onResponderRelease: () => {
+      if (pointer.current !== 'mouse') closeNow();
+    },
   };
   return (
     <FloatingLayer

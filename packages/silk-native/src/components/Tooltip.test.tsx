@@ -153,6 +153,13 @@ test('in a pressable row, a tap on the trigger opens it and presses nothing else
   fireEvent.pointerDown(screen.getByText('12%'), { pointerType: 'mouse', button: 0 });
   click(screen.getByText('12%'));
   expect(presses).toEqual([1, 1]);
+  // And a mouse resting on the tooltip may click it (or select its text) and keep it.
+  fireEvent.pointerDown(tip()!, { pointerType: 'mouse', button: 0 });
+  click(tip()!);
+  expect(tip()).not.toBeNull();
+  // A click with no press before it (assistive tech) is a tap's again.
+  fireEvent.click(screen.getByText('12%'));
+  expect(presses).toEqual([1, 1]);
 });
 
 test('in a link, a press on the trigger opens it and follows no link but its own', () => {
