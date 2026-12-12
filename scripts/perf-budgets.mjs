@@ -173,7 +173,17 @@ function checkNativeBudgetCoverage(nativeBudgets) {
       `budget for native ${stale.join(', ')}, which silk-native no longer exports: remove it from perf-budgets.json`,
     );
   }
-  return !missing.length && !stale.length;
+  const misshapen = Object.keys(nativeBudgets).filter((name) =>
+    ['app', 'web'].some(
+      (platform) => typeof nativeBudgetFor(nativeBudgets[name], platform) !== 'number',
+    ),
+  );
+  if (misshapen.length) {
+    fail(
+      `native budget for ${misshapen.join(', ')} needs one number, or { app, web } with a number each`,
+    );
+  }
+  return !missing.length && !stale.length && !misshapen.length;
 }
 
 /** A native budget is one number for both bundles, or `{ app, web }` where they differ. */
@@ -267,9 +277,7 @@ async function main() {
       for (const name of nativeComponents) {
         for (const [platform, size] of Object.entries(nativeIsolated[name])) {
           const max = nativeBudgetFor(budgets.nativeIsolatedGzip[name], platform);
-          if (typeof max !== 'number') {
-            fail(`native ${name} has no ${platform} budget: give it one number, or { app, web }`);
-          } else if (size.gzip > max) {
+          if (size.gzip > max) {
             fail(`native ${name} ${platform} gzip ${size.gzip} > budget ${max}: ${OVER_BUDGET}`);
           }
         }
@@ -291,9 +299,6 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  // esbuild names the dist/ file it couldn't resolve or read an export from.
-  if (String(err).includes('/dist/')) {
-    console.error('perf-budgets: FAIL — could not measure dist/; run `yarn build` first.');
-  }
+  console.error('perf-budgets: FAIL — could not measure; if dist/ is missing or stale, run `yarn build` first.');
   process.exit(1);
 });
