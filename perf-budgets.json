@@ -1,5 +1,5 @@
 {
-  "notes": "Bundleless per-file ESM: isolatedGzip is the real consumer cost of importing one named export (esbuild minify+gzip, react external). sharedBaselineGzip is createTheme alone. CSS is still the package-wide aggregate (styles.css). nativeIsolatedGzip is @reactive/silk-native with its peers external (no CSS), for both its app bundle (the react-native condition) and its web bundle. SSR median is informational only; native runtime SSR is N/A. A reversion to the bundled monolith fails these budgets loudly.",
+  "notes": "Bundleless per-file ESM: isolatedGzip is the real consumer cost of importing one named export (esbuild minify+gzip, react external). sharedBaselineGzip is createTheme alone. CSS is still the package-wide aggregate (styles.css). nativeIsolatedGzip is @reactive/silk-native with its peers external (no CSS), for both its app bundle (the react-native condition) and its web bundle: one budget for both, or { app, web } where they differ. SSR median is informational only; native runtime SSR is N/A. A reversion to the bundled monolith fails these budgets loudly.",
   "budgets": {
     "cssRaw": 130000,
     "cssGzip": 15000,
@@ -28,13 +28,13 @@
       "Switch": 5700,
       "RadioGroup": 4100,
       "Field": 3200,
-      "Dialog": 7000,
-      "Popover": 8250,
+      "Dialog": { "app": 7000, "web": 6200 },
+      "Popover": { "app": 3850, "web": 8250 },
       "Listbox": 4600,
       "Slider": 8600,
-      "Tooltip": 10250,
+      "Tooltip": { "app": 4650, "web": 10250 },
       "Pager": 4300,
-      "MotionList": 3300
+      "MotionList": { "app": 2100, "web": 3300 }
     },
     "isolatedGzip": {
       "Button": 3200,

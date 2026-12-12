@@ -153,36 +153,43 @@ function nativeComponentExports() {
   return [...names].sort();
 }
 
-function assertNativeBudgetCoverage(nativeBudgets) {
-  const components = nativeComponentExports();
-  const budgetNames = Object.keys(nativeBudgets).sort();
-  const missing = components.filter((name) => !nativeBudgets[name]);
-  const stale = budgetNames.filter((name) => !components.includes(name));
-  if (missing.length || stale.length) {
-    throw new Error(
-      [
-        missing.length
-          ? `missing native component budgets: ${missing.join(', ')}`
-          : '',
-        stale.length ? `stale native component budgets: ${stale.join(', ')}` : '',
-      ]
-        .filter(Boolean)
-        .join('; '),
-    );
-  }
-}
-
 function fail(msg) {
   console.error(`perf-budgets: FAIL — ${msg}`);
   process.exitCode = 1;
 }
+
+/** Whether every native component export has a budget, and every budget an export. */
+function checkNativeBudgetCoverage(nativeBudgets) {
+  const components = nativeComponentExports();
+  const missing = components.filter((name) => !nativeBudgets[name]);
+  const stale = Object.keys(nativeBudgets).filter((name) => !components.includes(name));
+  if (missing.length) {
+    fail(
+      `no budget for native ${missing.join(', ')}: add it to budgets.nativeIsolatedGzip in perf-budgets.json`,
+    );
+  }
+  if (stale.length) {
+    fail(
+      `budget for native ${stale.join(', ')}, which silk-native no longer exports: remove it from perf-budgets.json`,
+    );
+  }
+  return !missing.length && !stale.length;
+}
+
+/** A native budget is one number for both bundles, or `{ app, web }` where they differ. */
+const nativeBudgetFor = (budget, platform) =>
+  typeof budget === 'number' ? budget : budget[platform];
+
+const OVER_BUDGET = 'shrink it, or raise its budget in perf-budgets.json';
 
 async function main() {
   const tmpDir = join(root, 'scripts/.perf-tmp');
   const budgetFile = loadBudgets();
   const { budgets } = budgetFile;
   const components = Object.keys(budgets.isolatedGzip);
-  assertNativeBudgetCoverage(budgets.nativeIsolatedGzip);
+  if (!checkNativeBudgetCoverage(budgets.nativeIsolatedGzip)) {
+    return;
+  }
   const nativeComponents = Object.keys(budgets.nativeIsolatedGzip);
   mkdirSync(tmpDir, { recursive: true });
   try {
@@ -225,11 +232,11 @@ async function main() {
         `  ${name.padEnd(14)} gzip: ${isolated[name].gzip} B (raw ${isolated[name].raw})`,
       );
     }
-    console.log('  native (peers external; CSS N/A), app / web:');
+    console.log('  native (peers external; CSS N/A):');
     for (const name of nativeComponents) {
       const { app, web } = nativeIsolated[name];
       console.log(
-        `  native ${name.padEnd(8)} gzip: ${app.gzip} / ${web.gzip} B (raw ${app.raw} / ${web.raw})`,
+        `  native ${name.padEnd(10)} gzip: app ${app.gzip} B, web ${web.gzip} B (raw ${app.raw} / ${web.raw})`,
       );
     }
     console.log(`  SSR median (informational): ${ssr.medianMs} ms`);
@@ -252,23 +259,15 @@ async function main() {
       }
       for (const name of components) {
         const max = budgets.isolatedGzip[name];
-        if (max == null) {
-          fail(`missing isolatedGzip budget for ${name}`);
-          continue;
-        }
         if (isolated[name].gzip > max) {
-          fail(`${name} gzip ${isolated[name].gzip} > budget ${max}`);
+          fail(`${name} gzip ${isolated[name].gzip} > budget ${max}: ${OVER_BUDGET}`);
         }
       }
       for (const name of nativeComponents) {
-        const max = budgets.nativeIsolatedGzip[name];
-        if (max == null) {
-          fail(`missing nativeIsolatedGzip budget for ${name}`);
-          continue;
-        }
         for (const [platform, size] of Object.entries(nativeIsolated[name])) {
+          const max = nativeBudgetFor(budgets.nativeIsolatedGzip[name], platform);
           if (size.gzip > max) {
-            fail(`native ${name} ${platform} gzip ${size.gzip} > budget ${max}`);
+            fail(`native ${name} ${platform} gzip ${size.gzip} > budget ${max}: ${OVER_BUDGET}`);
           }
         }
       }
@@ -289,5 +288,7 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
+  // Most often a missing or stale build: the bundles are made from dist/.
+  console.error('perf-budgets: FAIL — could not measure; run `yarn build` first.');
   process.exit(1);
 });
