@@ -6,20 +6,18 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useInText } from '../components/inText.js';
 import { Pressable } from '../components/Pressable.js';
 import { useSilkContextBridge } from '../theme/bridge.js';
 import { stopPropagation } from '../web/host.js';
-import { LayerBoundary, useLayerHost } from './floatingHost.js';
+import { LayerBoundary, useLayerWindow } from './floatingHost.js';
 import { WindowModal } from './WindowModal.js';
 import { type FloatingLayerProps, withAnchor } from './layer.js';
 import {
   type Box,
   type PlaceOptions,
-  type Point,
   placedStyle,
   placeFloating,
   sameBox,
@@ -48,14 +46,11 @@ export function FloatingLayer({
   children,
   ...options
 }: FloatingLayerProps): null {
-  const host = useLayerHost();
+  const { host } = useLayerWindow();
   const id = useId();
   const bridge = useSilkContextBridge();
   const [failure, setFailure] = useState<{ readonly error: unknown }>();
-  const origin = useSyncExternalStore(host.subscribe, host.origin);
-  const { width, height } = useWindowDimensions();
-  const room = useSyncExternalStore(host.subscribe, host.room) ?? { x: 0, y: 0, width, height };
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, origin, options);
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, options);
   useDismissOnTurn(onDismiss);
   const surface = useRef<ComponentRef<typeof View>>(null);
   const element = bridge(
@@ -84,12 +79,6 @@ export function CatchingLayer({
   ...options
 }: FloatingLayerProps): JSX.Element {
   const inText = useInText();
-  // The room it is placed in: the Modal's own, which starts where
-  // measureInWindow's coordinates do (under the status bar unless the app is
-  // edge-to-edge, which then lays the Modal out from the screen's top too).
-  const [room, setRoom] = useState<Box>();
-  // The Modal's room is also where its surface's coordinates start.
-  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, room, room, options);
   useDismissOnTurn(onDismiss);
   const layer = (
     <WindowModal transparent visible onRequestClose={onDismiss}>
@@ -100,14 +89,11 @@ export function CatchingLayer({
         onPress={onDismiss}
         onPointerDown={stopPropagation}
         onPointerUp={stopPropagation}
-        onLayout={({ nativeEvent: { layout } }) =>
-          setRoom((was) => (was && sameBox(was, layout) ? was : layout))
-        }
         style={StyleSheet.absoluteFill}
       />
-      <View onLayout={onSurfaceLayout} style={style}>
+      <CaughtSurface anchor={anchor} anchorBox={anchorBox} {...options}>
         {children}
-      </View>
+      </CaughtSurface>
     </WindowModal>
   );
   // Inside a line of text, a Modal would be laid out as a box in the line
@@ -121,30 +107,52 @@ export function CatchingLayer({
   );
 }
 
+/** A catching layer's surface, placed in the Modal's window as a tooltip is. */
+function CaughtSurface({
+  anchor,
+  anchorBox,
+  children,
+  ...options
+}: Omit<FloatingLayerProps, 'onDismiss'>): JSX.Element {
+  const { style, onSurfaceLayout } = usePlace(anchor, anchorBox, options);
+  return (
+    <View onLayout={onSurfaceLayout} style={style}>
+      {children}
+    </View>
+  );
+}
+
 /**
- * Its place beside the anchor in `room` (a box in window coordinates), as
- * its surface's style, from `origin` (where the surface's own coordinates
- * start in the window). Its size before it was placed picks the side; its
- * size now (content loading in, or shrunk to the room) places it on that side.
+ * Its place beside the anchor in its window's room (a box in window
+ * coordinates), as its surface's style, from the window's `origin` (where the
+ * surface's own coordinates start, as its sibling the host's overlay's do).
+ * Its size before it was placed picks the side; its size now (content loading
+ * in, or shrunk to the room) places it on that side.
  */
 function usePlace(
   anchor: FloatingLayerProps['anchor'],
   given: Box | undefined,
-  room: Box | undefined,
-  origin: Point | undefined,
   options: PlaceOptions,
 ) {
+  const { room, origin } = useLayerWindow();
   // The anchor's box as measured, when it isn't given.
   const [measured, setMeasured] = useState<Box>();
   const inWindow = given ?? measured;
   // Measured only while no box is given; a new given box needs no measuring.
   const measures = !given;
-  useLayoutEffect(() => {
-    if (!measures) return;
-    return withAnchor(anchor, (view) =>
-      view.measureInWindow((x, y, width, height) => setMeasured({ x, y, width, height })),
-    );
-  }, [anchor, measures]);
+  useLayoutEffect(
+    () => {
+      if (!measures) return;
+      return withAnchor(anchor, (view) =>
+        view.measureInWindow((x, y, width, height) => {
+          const now = { x, y, width, height };
+          setMeasured((was) => (was && sameBox(was, now) ? was : now));
+        }),
+      );
+    },
+    // `room` and `origin` too: the window laid out anew may have moved the anchor.
+    [anchor, measures, room, origin],
+  );
   const [natural, setNatural] = useState<Size>();
   const [size, setSize] = useState<Size>();
   const anchorBox = inWindow &&
@@ -165,6 +173,8 @@ function usePlace(
         : styles.unplaced,
     ],
     onSurfaceLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      // Empty while its content suspends: its size, and so its side, come once it shows.
+      if (!layout.width || !layout.height) return;
       const now = { width: layout.width, height: layout.height };
       setNatural((was) => was ?? now);
       setSize((was) => (was && sameSize(was, now) ? was : now));

@@ -22,7 +22,7 @@ CI (`.github/workflows/ci.yml`) also runs `yarn test:packed`, `yarn test:perf` a
 
 - A change consumers can see gets a hand-written `.changeset/<topic>.md`.
 - New or changed public API is also listed in `docs/API_POLICY.md`, under the "… additions" heading for its topic (such as "Native paging and gesture additions").
-- A new component, or one that grows, needs its budget in `perf-budgets.json`: run `yarn test:perf`.
+- A new component, or one that grows, needs its budget, set by hand in `perf-budgets.json` `budgets` about 100 B above its measured gzip. Check it with `yarn test:perf` after `yarn build`: it measures `dist/`. It fails on a native component without a budget, but skips a web one.
 - Silk serves any app, so names, examples, stories, tests and docs use generic content (an inbox, a list of fruit), never a consuming app's domain, even for a component that app asked for.
 - There is no formatter. Match the file by hand (single quotes, trailing commas, about 100 columns) and never run Prettier, which would reformat every file it touches.
 
