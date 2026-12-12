@@ -32,17 +32,27 @@ import {
 } from '@reactive/silk-native';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState, type JSX } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Overlays } from './Overlays';
 import { SafeAreaView, ScrollView, StyleSheet } from 'react-native';
 
 const paired = generatePairedPalette('#0ea5e9');
 const proseFiller = Array.from({ length: 40 }, () => 'word').join(' ');
 
+/** Silk's gestures (Switch, Slider) need Gesture Handler's root on iOS and Android. */
+export function App(): JSX.Element {
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <Demo />
+    </GestureHandlerRootView>
+  );
+}
+
 /**
  * Stage 6 exit demo: same Theme object + recipe contracts as web,
  * delivered without CSS variables.
  */
-export function App(): JSX.Element {
+function Demo(): JSX.Element {
   const [scheme, setScheme] = useState<ColorScheme>('light');
   const [density, setDensity] = useState<DensityName>('comfortable');
   const [tenant, setTenant] = useState(true);
