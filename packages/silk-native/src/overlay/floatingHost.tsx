@@ -140,18 +140,16 @@ export function useLayerWindow(): LayerWindowContext {
 export function LayerWindow({
   host,
   room,
-  bars,
+  statusBarTranslucent,
+  navigationBarTranslucent,
   children,
-}: {
+}: WindowBars & {
   readonly host: WindowHost;
   readonly room: Box | undefined;
-  readonly bars: WindowBars;
   readonly children: ReactNode;
 }): JSX.Element {
   const overlay = useRef<ViewNode>(null);
   const [origin, setOrigin] = useState<Point>();
-  const { statusBarTranslucent, navigationBarTranslucent } = bars;
-  // Kept on the two values, not on `bars`, which callers may build anew each render.
   const context = useMemo(
     () => ({ host, room, origin, bars: { statusBarTranslucent, navigationBarTranslucent } }),
     [host, room, origin, statusBarTranslucent, navigationBarTranslucent],
@@ -210,9 +208,9 @@ function RootWindow({ children }: { readonly children: ReactNode }): JSX.Element
     return () => listening.remove();
   }, [host, open]);
   return (
-    // The app's window starts where a Modal without bars does: below the status bar,
-    // unless the app is edge to edge, where React Native makes every Modal start at the top too.
-    <LayerWindow host={host} room={room} bars={{}}>
+    // No bars: the app's window starts where a Modal without them does, below the status
+    // bar, unless the app is edge to edge, where React Native makes every Modal start at the top.
+    <LayerWindow host={host} room={room}>
       {children}
     </LayerWindow>
   );

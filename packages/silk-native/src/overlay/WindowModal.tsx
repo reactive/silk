@@ -56,7 +56,7 @@ function MeasuredWindow({
         })
       }
     >
-      <LayerWindow host={host} room={room} bars={bars}>
+      <LayerWindow host={host} room={room} {...bars}>
         {children}
       </LayerWindow>
     </View>
