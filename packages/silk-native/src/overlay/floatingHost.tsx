@@ -145,6 +145,7 @@ export function LayerWindow({
 }: {
   readonly host: WindowHost;
   readonly room: Box | undefined;
+  /** Kept the same object while unchanged: the window's context changes with it. */
   readonly bars: WindowBars;
   readonly children: ReactNode;
 }): JSX.Element {
