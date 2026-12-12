@@ -158,8 +158,8 @@ function fail(msg) {
   process.exitCode = 1;
 }
 
-/** Whether every native component export has a budget, and every budget an export. */
-function checkNativeBudgetCoverage(nativeBudgets) {
+/** Whether every native component export has a well-formed budget, and every budget an export. */
+function checkNativeBudgets(nativeBudgets) {
   const components = nativeComponentExports();
   const missing = components.filter((name) => !nativeBudgets[name]);
   const stale = Object.keys(nativeBudgets).filter((name) => !components.includes(name));
@@ -180,7 +180,7 @@ function checkNativeBudgetCoverage(nativeBudgets) {
   );
   if (misshapen.length) {
     fail(
-      `native budget for ${misshapen.join(', ')} needs one number, or { app, web } with a number each`,
+      `native budget for ${misshapen.join(', ')} in perf-budgets.json needs one number, or { app, web } with a number each`,
     );
   }
   return !missing.length && !stale.length && !misshapen.length;
@@ -188,7 +188,7 @@ function checkNativeBudgetCoverage(nativeBudgets) {
 
 /** A native budget is one number for both bundles, or `{ app, web }` where they differ. */
 const nativeBudgetFor = (budget, platform) =>
-  typeof budget === 'number' ? budget : budget[platform];
+  typeof budget === 'number' ? budget : budget?.[platform];
 
 const OVER_BUDGET = 'shrink it, or raise its budget in perf-budgets.json';
 
@@ -198,7 +198,7 @@ async function main() {
   const { budgets } = budgetFile;
   const components = Object.keys(budgets.isolatedGzip);
   // Measuring is pointless until every native export has a budget to check.
-  if (!checkNativeBudgetCoverage(budgets.nativeIsolatedGzip)) {
+  if (!checkNativeBudgets(budgets.nativeIsolatedGzip)) {
     return;
   }
   const nativeComponents = Object.keys(budgets.nativeIsolatedGzip);
@@ -299,6 +299,8 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  console.error('perf-budgets: FAIL — could not measure; if dist/ is missing or stale, run `yarn build` first.');
+  console.error(
+    'perf-budgets: FAIL — could not measure; if dist/ is missing or stale, run `yarn build` first.',
+  );
   process.exit(1);
 });
