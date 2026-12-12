@@ -1,6 +1,6 @@
 import { type ComponentRef, type JSX, type ReactNode, useRef, useState } from 'react';
 import { Modal, type ModalProps, StyleSheet, View } from 'react-native';
-import { createWindowHost, LayerWindow, type WindowHost } from './floatingHost.js';
+import { createWindowHost, LayerWindow, type WindowBars, type WindowHost } from './floatingHost.js';
 import { GestureRoot } from './GestureRoot.js';
 import { type Box, sameBox } from './place.js';
 
@@ -11,6 +11,7 @@ import { type Box, sameBox } from './place.js';
  */
 export function WindowModal({ onRequestClose, children, ...props }: ModalProps): JSX.Element {
   const [host] = useState(createWindowHost);
+  const { statusBarTranslucent, navigationBarTranslucent } = props;
   return (
     <Modal
       {...props}
@@ -19,7 +20,9 @@ export function WindowModal({ onRequestClose, children, ...props }: ModalProps):
       }}
     >
       <GestureRoot>
-        <MeasuredWindow host={host}>{children}</MeasuredWindow>
+        <MeasuredWindow host={host} bars={{ statusBarTranslucent, navigationBarTranslucent }}>
+          {children}
+        </MeasuredWindow>
       </GestureRoot>
     </Modal>
   );
@@ -32,9 +35,11 @@ export function WindowModal({ onRequestClose, children, ...props }: ModalProps):
  */
 function MeasuredWindow({
   host,
+  bars,
   children,
 }: {
   readonly host: WindowHost;
+  readonly bars: WindowBars;
   readonly children: ReactNode;
 }): JSX.Element {
   const view = useRef<ComponentRef<typeof View>>(null);
@@ -51,7 +56,7 @@ function MeasuredWindow({
         })
       }
     >
-      <LayerWindow host={host} room={room}>
+      <LayerWindow host={host} room={room} {...bars}>
         {children}
       </LayerWindow>
     </View>

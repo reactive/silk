@@ -2,15 +2,27 @@ import { createTheme } from '@reactive/silk-core';
 import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Component, type ComponentRef, type JSX, type ReactNode, useRef, useState } from 'react';
-import { BackHandler, UIManager, View } from 'react-native';
+import { BackHandler, type ModalProps, UIManager, View } from 'react-native';
 import { resizeObserved, setPrefersReducedMotion } from '../../../../test/rstest-setup';
 import * as host from '../web/host.js' with { rstest: 'importActual' };
+import * as windowModal from './WindowModal.js' with { rstest: 'importActual' };
+import type { WindowBars } from './floatingHost.js';
 
 // Native's layers and its trigger, drawn through react-native-web: the layer
 // is chosen as on native, and the components take presses as they do there.
 rs.mock('#floating-layer', () => rs.requireActual('./layer.modal.tsx'));
 rs.mock('#floating-window', () => rs.requireActual('./floatingHost.tsx'));
 rs.mock('#window-modal', () => rs.requireActual('./WindowModal.tsx'));
+// The window bars each Popover's Modal opened with, which react-native-web ignores.
+// Only the layer imports './WindowModal.js'; Dialog's comes through '#window-modal'.
+const popoverModals = rs.hoisted(() => [] as WindowBars[]);
+rs.mock('./WindowModal.js', () => ({
+  WindowModal: (props: ModalProps) => {
+    const { statusBarTranslucent, navigationBarTranslucent } = props;
+    popoverModals.push({ statusBarTranslucent, navigationBarTranslucent });
+    return <windowModal.WindowModal {...props} />;
+  },
+}));
 rs.mock('../web/host.js', () => ({ ...host, WEB: false }));
 // React Native's text context, which react-native-web lacks.
 rs.mock('../components/inText.js', () => ({ useInText: () => false }));
@@ -477,6 +489,38 @@ test("a popover is placed in its Modal's window, from the window host's overlay"
   expect(surface.style.top).toBe(`${50 + 20 + 4 - 10}px`);
   // Centered under the trigger: 250 + 60 / 2 - 200 / 2.
   expect(surface.style.left).toBe(`${180 - 7}px`);
+});
+
+test("a popover's Modal starts where the app's window does", () => {
+  popoverModals.length = 0;
+  render(
+    <SilkProvider>
+      <SortMenu open onOpenChange={() => {}} />
+    </SilkProvider>,
+  );
+  expect(popoverModals.at(-1)).toStrictEqual({
+    statusBarTranslucent: undefined,
+    navigationBarTranslucent: undefined,
+  });
+});
+
+test("in a dialog a popover's Modal starts where the dialog's window does, under the status bar", () => {
+  setPrefersReducedMotion(true);
+  popoverModals.length = 0;
+  render(
+    <SilkProvider>
+      <BaseDialog.Root open onOpenChange={() => {}}>
+        <BaseDialog.Content>
+          <BaseDialog.Title>Sort</BaseDialog.Title>
+          <SortMenu open onOpenChange={() => {}} />
+        </BaseDialog.Content>
+      </BaseDialog.Root>
+    </SilkProvider>,
+  );
+  expect(popoverModals.at(-1)).toStrictEqual({
+    statusBarTranslucent: true,
+    navigationBarTranslucent: undefined,
+  });
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {

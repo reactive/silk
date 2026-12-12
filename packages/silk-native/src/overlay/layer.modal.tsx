@@ -79,9 +79,10 @@ export function CatchingLayer({
   ...options
 }: FloatingLayerProps): JSX.Element {
   const inText = useInText();
+  const { bars } = useLayerWindow();
   useDismissOnTurn(onDismiss);
   const layer = (
-    <WindowModal transparent visible onRequestClose={onDismiss}>
+    <WindowModal {...bars} transparent visible onRequestClose={onDismiss}>
       <Pressable
         accessibilityLabel="Close"
         accessibilityRole="button"
