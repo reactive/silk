@@ -498,7 +498,10 @@ test("a popover's Modal starts where the app's window does", () => {
       <SortMenu open onOpenChange={() => {}} />
     </SilkProvider>,
   );
-  expect(popoverModals.at(-1)).toEqual({});
+  expect(popoverModals.at(-1)).toStrictEqual({
+    statusBarTranslucent: undefined,
+    navigationBarTranslucent: undefined,
+  });
 });
 
 test("in a dialog a popover's Modal starts where the dialog's window does, under the status bar", () => {
@@ -514,7 +517,10 @@ test("in a dialog a popover's Modal starts where the dialog's window does, under
       </BaseDialog.Root>
     </SilkProvider>,
   );
-  expect(popoverModals.at(-1)).toEqual({ statusBarTranslucent: true });
+  expect(popoverModals.at(-1)).toStrictEqual({
+    statusBarTranslucent: true,
+    navigationBarTranslucent: undefined,
+  });
 });
 
 test('under a ThemeProvider alone, its tooltips open in the root host', () => {

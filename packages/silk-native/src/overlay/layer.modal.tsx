@@ -70,7 +70,6 @@ export function FloatingLayer({
  * a transparent `Modal`: it draws over everything, and a press outside the
  * surface closes it and ends there, so the views under it never see it. It
  * closes on Android's back, and as the device turns, which moves the anchor.
- * Its Modal takes the bars of the window it opened in (`LayerWindowContext.bars`).
  */
 export function CatchingLayer({
   anchor,

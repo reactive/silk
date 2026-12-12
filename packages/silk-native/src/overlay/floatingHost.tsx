@@ -145,13 +145,17 @@ export function LayerWindow({
 }: {
   readonly host: WindowHost;
   readonly room: Box | undefined;
-  /** Kept the same object while unchanged: the window's context changes with it. */
   readonly bars: WindowBars;
   readonly children: ReactNode;
 }): JSX.Element {
   const overlay = useRef<ViewNode>(null);
   const [origin, setOrigin] = useState<Point>();
-  const context = useMemo(() => ({ host, room, origin, bars }), [host, room, origin, bars]);
+  const { statusBarTranslucent, navigationBarTranslucent } = bars;
+  // Kept on the two values, not on `bars`, which callers may build anew each render.
+  const context = useMemo(
+    () => ({ host, room, origin, bars: { statusBarTranslucent, navigationBarTranslucent } }),
+    [host, room, origin, statusBarTranslucent, navigationBarTranslucent],
+  );
   // Heard first, wherever the touch lands below, and taking nothing from it.
   const dismissOutside = ({ target }: GestureResponderEvent) => {
     const holds = (node: ViewNode | null) =>
@@ -206,18 +210,13 @@ function RootWindow({ children }: { readonly children: ReactNode }): JSX.Element
     return () => listening.remove();
   }, [host, open]);
   return (
-    <LayerWindow host={host} room={room} bars={ROOT_BARS}>
+    // The app's window starts where a Modal without bars does: below the status bar,
+    // unless the app is edge to edge, where React Native makes every Modal start at the top too.
+    <LayerWindow host={host} room={room} bars={{}}>
       {children}
     </LayerWindow>
   );
 }
-
-/**
- * The app's window starts where a `Modal` without bars does: below the status
- * bar, unless the app is edge to edge, where both start at the top (React
- * Native then makes every Modal translucent).
- */
-const ROOT_BARS: WindowBars = {};
 
 /** The host's layers, re-rendered alone as they change, not the app around them. */
 function Layers({ host }: { readonly host: WindowHost }): JSX.Element {

@@ -49,6 +49,8 @@ export interface PopoverRootProps {
    * Render `Popover.Content` in the same window as the anchor (inside the
    * same `Dialog`, or outside every one): on native the popover opens over
    * the window its content renders in, and is placed as if the anchor were there.
+   * An app's own `Modal` is not such a window, so a popover inside one may sit
+   * a status bar off; open it from a `Dialog` instead.
    */
   readonly anchor: RefObject<ComponentRef<typeof View> | null>;
   readonly children?: ReactNode;

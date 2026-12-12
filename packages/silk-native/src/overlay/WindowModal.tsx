@@ -1,4 +1,4 @@
-import { type ComponentRef, type JSX, type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, type JSX, type ReactNode, useRef, useState } from 'react';
 import { Modal, type ModalProps, StyleSheet, View } from 'react-native';
 import { createWindowHost, LayerWindow, type WindowBars, type WindowHost } from './floatingHost.js';
 import { GestureRoot } from './GestureRoot.js';
@@ -12,10 +12,6 @@ import { type Box, sameBox } from './place.js';
 export function WindowModal({ onRequestClose, children, ...props }: ModalProps): JSX.Element {
   const [host] = useState(createWindowHost);
   const { statusBarTranslucent, navigationBarTranslucent } = props;
-  const bars = useMemo(
-    () => ({ statusBarTranslucent, navigationBarTranslucent }),
-    [statusBarTranslucent, navigationBarTranslucent],
-  );
   return (
     <Modal
       {...props}
@@ -24,7 +20,7 @@ export function WindowModal({ onRequestClose, children, ...props }: ModalProps):
       }}
     >
       <GestureRoot>
-        <MeasuredWindow host={host} bars={bars}>
+        <MeasuredWindow host={host} bars={{ statusBarTranslucent, navigationBarTranslucent }}>
           {children}
         </MeasuredWindow>
       </GestureRoot>
