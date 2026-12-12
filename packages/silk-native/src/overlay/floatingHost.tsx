@@ -17,6 +17,7 @@ import {
 import {
   BackHandler,
   type GestureResponderEvent,
+  type ModalProps,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -94,9 +95,21 @@ export function createWindowHost(): WindowHost {
   };
 }
 
+/**
+ * The `Modal` props that set where a window starts on screen: under the
+ * system bars, or below them.
+ */
+export type WindowBars = Pick<ModalProps, 'statusBarTranslucent' | 'navigationBarTranslucent'>;
+
 /** A window, as the layers opened in it see it. */
 export interface LayerWindowContext {
   readonly host: LayerHost;
+  /**
+   * Where the window starts on screen. A `Modal` opened over it (a `Popover`'s)
+   * takes the same, so that what is measured in this window (its anchor) lies
+   * in that Modal's window at the same place.
+   */
+  readonly bars: WindowBars;
   /** The window's box, where its layers are placed; unknown until measured. */
   readonly room: Box | undefined;
   /**
@@ -126,15 +139,21 @@ export function useLayerWindow(): LayerWindowContext {
 export function LayerWindow({
   host,
   room,
+  bars,
   children,
 }: {
   readonly host: WindowHost;
   readonly room: Box | undefined;
+  readonly bars: WindowBars;
   readonly children: ReactNode;
 }): JSX.Element {
   const overlay = useRef<ViewNode>(null);
   const [origin, setOrigin] = useState<Point>();
-  const context = useMemo(() => ({ host, room, origin }), [host, room, origin]);
+  const { statusBarTranslucent, navigationBarTranslucent } = bars;
+  const context = useMemo(
+    () => ({ host, room, origin, bars: { statusBarTranslucent, navigationBarTranslucent } }),
+    [host, room, origin, statusBarTranslucent, navigationBarTranslucent],
+  );
   // Heard first, wherever the touch lands below, and taking nothing from it.
   const dismissOutside = ({ target }: GestureResponderEvent) => {
     const holds = (node: ViewNode | null) =>
@@ -189,11 +208,18 @@ function RootWindow({ children }: { readonly children: ReactNode }): JSX.Element
     return () => listening.remove();
   }, [host, open]);
   return (
-    <LayerWindow host={host} room={room}>
+    <LayerWindow host={host} room={room} bars={ROOT_BARS}>
       {children}
     </LayerWindow>
   );
 }
+
+/**
+ * The app's window, as a `Modal` that sets no bars: React Native measures it
+ * from below the status bar, as such a Modal's window starts (both start at
+ * the top when the app is edge to edge, which makes every Modal so).
+ */
+const ROOT_BARS: WindowBars = {};
 
 /** The host's layers, re-rendered alone as they change, not the app around them. */
 function Layers({ host }: { readonly host: WindowHost }): JSX.Element {

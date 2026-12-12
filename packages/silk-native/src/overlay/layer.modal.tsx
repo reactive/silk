@@ -70,6 +70,9 @@ export function FloatingLayer({
  * a transparent `Modal`: it draws over everything, and a press outside the
  * surface closes it and ends there, so the views under it never see it. It
  * closes on Android's back, and as the device turns, which moves the anchor.
+ * Its Modal starts on screen where the window it opened in does (`bars`):
+ * inside a Modal, `measureInWindow` measures from that Modal's corner, so the
+ * anchor's box is in its own window's coordinates.
  */
 export function CatchingLayer({
   anchor,
@@ -79,9 +82,10 @@ export function CatchingLayer({
   ...options
 }: FloatingLayerProps): JSX.Element {
   const inText = useInText();
+  const { bars } = useLayerWindow();
   useDismissOnTurn(onDismiss);
   const layer = (
-    <WindowModal transparent visible onRequestClose={onDismiss}>
+    <WindowModal {...bars} transparent visible onRequestClose={onDismiss}>
       <Pressable
         accessibilityLabel="Close"
         accessibilityRole="button"
