@@ -19,13 +19,7 @@ export function WindowModal({ onRequestClose, children, ...props }: ModalProps):
       }}
     >
       <GestureRoot>
-        <MeasuredWindow
-          host={host}
-          bars={{
-            statusBarTranslucent: props.statusBarTranslucent,
-            navigationBarTranslucent: props.navigationBarTranslucent,
-          }}
-        >
+        <MeasuredWindow host={host} bars={props}>
           {children}
         </MeasuredWindow>
       </GestureRoot>

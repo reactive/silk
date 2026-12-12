@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Component, type ComponentRef, type JSX, type ReactNode, useRef, useState } from 'react';
 import { BackHandler, type ModalProps, UIManager, View } from 'react-native';
-import type { WindowBars } from './floatingHost.tsx';
 import { resizeObserved, setPrefersReducedMotion } from '../../../../test/rstest-setup';
 import * as host from '../web/host.js' with { rstest: 'importActual' };
 import * as windowModal from './WindowModal.js' with { rstest: 'importActual' };
+import type { WindowBars } from './floatingHost.js';
 
 // Native's layers and its trigger, drawn through react-native-web: the layer
 // is chosen as on native, and the components take presses as they do there.

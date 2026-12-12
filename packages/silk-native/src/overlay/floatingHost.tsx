@@ -216,8 +216,10 @@ function RootWindow({ children }: { readonly children: ReactNode }): JSX.Element
 
 /**
  * The app's window, as a `Modal` that sets no bars: React Native measures it
- * from below the status bar, as such a Modal's window starts (both start at
- * the top when the app is edge to edge, which makes every Modal so).
+ * from below the status bar, as such a Modal's window starts. Both start at
+ * the top when the app is edge to edge, which makes every Modal so; before
+ * React Native 0.86, `measureInWindow` there measures from below the status
+ * bar still, so a `Popover` opens a status bar too high.
  */
 const ROOT_BARS: WindowBars = {};
 
