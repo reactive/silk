@@ -187,6 +187,7 @@ async function main() {
   const budgetFile = loadBudgets();
   const { budgets } = budgetFile;
   const components = Object.keys(budgets.isolatedGzip);
+  // Measuring is pointless until every native export has a budget to check.
   if (!checkNativeBudgetCoverage(budgets.nativeIsolatedGzip)) {
     return;
   }
@@ -266,7 +267,9 @@ async function main() {
       for (const name of nativeComponents) {
         for (const [platform, size] of Object.entries(nativeIsolated[name])) {
           const max = nativeBudgetFor(budgets.nativeIsolatedGzip[name], platform);
-          if (size.gzip > max) {
+          if (typeof max !== 'number') {
+            fail(`native ${name} has no ${platform} budget: give it one number, or { app, web }`);
+          } else if (size.gzip > max) {
             fail(`native ${name} ${platform} gzip ${size.gzip} > budget ${max}: ${OVER_BUDGET}`);
           }
         }
@@ -288,7 +291,9 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  // Most often a missing or stale build: the bundles are made from dist/.
-  console.error('perf-budgets: FAIL — could not measure; run `yarn build` first.');
+  // esbuild names the dist/ file it couldn't resolve or read an export from.
+  if (String(err).includes('/dist/')) {
+    console.error('perf-budgets: FAIL — could not measure dist/; run `yarn build` first.');
+  }
   process.exit(1);
 });

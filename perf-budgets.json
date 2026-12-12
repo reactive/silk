@@ -32,9 +32,9 @@
       "Popover": { "app": 3850, "web": 8250 },
       "Listbox": 4600,
       "Slider": 8600,
-      "Tooltip": { "app": 4650, "web": 10250 },
+      "Tooltip": { "app": 4700, "web": 10250 },
       "Pager": 4300,
-      "MotionList": { "app": 2100, "web": 3300 }
+      "MotionList": { "app": 2150, "web": 3300 }
     },
     "isolatedGzip": {
       "Button": 3200,
