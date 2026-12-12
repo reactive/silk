@@ -46,6 +46,9 @@ export interface PopoverRootProps {
    * What it opens from, usually the control that toggles `open`. On the web,
    * a press on it is left to the anchor's own toggle; on native the layer
    * covers it, so a press there closes the popover as any press outside does.
+   * Render `Popover.Content` in the same window as the anchor (inside the
+   * same `Dialog`, or outside every one): on native the popover opens over
+   * the window its content renders in, and is placed as if the anchor were there.
    */
   readonly anchor: RefObject<ComponentRef<typeof View> | null>;
   readonly children?: ReactNode;

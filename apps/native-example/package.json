@@ -18,15 +18,15 @@
   "dependencies": {
     "@reactive/silk-core": "workspace:*",
     "@reactive/silk-native": "workspace:*",
-    "expo": "~55.0.28",
-    "expo-status-bar": "~55.0.6",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "react-native": "0.83.10",
+    "expo": "~57.0.34",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
     "react-native-gesture-handler": "3.3.0",
-    "react-native-reanimated": "4.6.0",
+    "react-native-reanimated": "4.7.2",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.12.2"
+    "react-native-worklets": "0.13.2"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",

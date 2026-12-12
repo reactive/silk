@@ -14,6 +14,7 @@ rs.mock('#floating-layer', () => rs.requireActual('./layer.modal.tsx'));
 rs.mock('#floating-window', () => rs.requireActual('./floatingHost.tsx'));
 rs.mock('#window-modal', () => rs.requireActual('./WindowModal.tsx'));
 // The window bars each Popover's Modal opened with, which react-native-web ignores.
+// Only the layer imports './WindowModal.js'; Dialog's comes through '#window-modal'.
 const popoverModals = rs.hoisted(() => [] as WindowBars[]);
 rs.mock('./WindowModal.js', () => ({
   WindowModal: (props: ModalProps) => {

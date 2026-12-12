@@ -106,8 +106,9 @@ export interface LayerWindowContext {
   readonly host: LayerHost;
   /**
    * Where the window starts on screen. A `Modal` opened over it (a `Popover`'s)
-   * takes the same, so that what is measured in this window (its anchor) lies
-   * in that Modal's window at the same place.
+   * takes the same: inside a Modal, `measureInWindow` measures from that
+   * Modal's corner, so what is measured in this window (the anchor) lies at
+   * those coordinates in the new Modal's window only when both start at one place.
    */
   readonly bars: WindowBars;
   /** The window's box, where its layers are placed; unknown until measured. */
@@ -149,11 +150,7 @@ export function LayerWindow({
 }): JSX.Element {
   const overlay = useRef<ViewNode>(null);
   const [origin, setOrigin] = useState<Point>();
-  const { statusBarTranslucent, navigationBarTranslucent } = bars;
-  const context = useMemo(
-    () => ({ host, room, origin, bars: { statusBarTranslucent, navigationBarTranslucent } }),
-    [host, room, origin, statusBarTranslucent, navigationBarTranslucent],
-  );
+  const context = useMemo(() => ({ host, room, origin, bars }), [host, room, origin, bars]);
   // Heard first, wherever the touch lands below, and taking nothing from it.
   const dismissOutside = ({ target }: GestureResponderEvent) => {
     const holds = (node: ViewNode | null) =>
@@ -215,11 +212,9 @@ function RootWindow({ children }: { readonly children: ReactNode }): JSX.Element
 }
 
 /**
- * The app's window, as a `Modal` that sets no bars: React Native measures it
- * from below the status bar, as such a Modal's window starts. Both start at
- * the top when the app is edge to edge, which makes every Modal so; before
- * React Native 0.86, `measureInWindow` there measures from below the status
- * bar still, so a `Popover` opens a status bar too high.
+ * The app's window starts where a `Modal` without bars does: below the status
+ * bar, unless the app is edge to edge, where both start at the top (React
+ * Native then makes every Modal translucent).
  */
 const ROOT_BARS: WindowBars = {};
 
@@ -259,7 +254,7 @@ export class LayerBoundary extends Component<
 const styles = StyleSheet.create({
   contents: { display: 'contents' },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: FLOATING_Z_INDEX,
     // Android draws siblings by elevation before zIndex, so a card raised
     // beside it would draw over its layers. With no background it casts no shadow.

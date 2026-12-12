@@ -124,7 +124,7 @@ function Picker({
               <Listbox.Item
                 key={c.value}
                 value={c.value}
-                disabled={c.disabled ?? false}
+                disabled={c.disabled}
                 accessibilityLabel={`${c.label}, ${c.hint}`}
               >
                 <Stack gap="0">
