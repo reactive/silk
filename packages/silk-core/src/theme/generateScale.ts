@@ -91,7 +91,7 @@ export interface GenerateScaleOptions {
  * Generate a 12-step palette scale from a brand seed in OKLCH.
  *
  * - Input must be canonical sRGB hex (`#RGB` / `#RRGGBB`); invalid input throws.
- * - Output is twelve lowercase `#rrggbb` values, gamut-mapped via clampChroma.
+ * - Output is twelve lowercase `#rrggbb` values, gamut-mapped by lowering chroma (`oklchToHexInGamut`).
  * - Guarantees monotonic role behavior for Silk's semantic mapping (light solid
  *   at step 11 vs white; dark solid at step 9 vs dark surfaces), not visual
  *   identity with Radix hand-authored scales.

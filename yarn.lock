@@ -5546,7 +5546,7 @@ __metadata:
   dependencies:
     "@rstest/core": "npm:^0.11.4"
     "@types/culori": "npm:^4.0.1"
-    culori: "npm:^4.0.2"
+    culori: "npm:4.0.2"
     typescript: "npm:^7.0.2"
   languageName: unknown
   linkType: soft
@@ -8709,7 +8709,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"culori@npm:^4.0.2":
+"culori@npm:4.0.2":
   version: 4.0.2
   resolution: "culori@npm:4.0.2"
   checksum: 10c0/5d3c952b947ac5915409bab513e1d2e8bd813caa491af8ded0c769fdc1186a5ff61fb3c59fc8edf5393237d92074dbc54a492e6e99cb039dd6535d5d96106bfe

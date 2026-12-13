@@ -27,9 +27,10 @@ test('hexToOklch gives an achromatic color hue 0', () => {
 test('gives the hex culori gives, inside sRGB, outside it and at its edges', () => {
   const culoriHex = (l: number, c: number, h: number) =>
     formatHex(clampChroma({ mode: 'oklch', l, c, h }, 'oklch'));
-  for (let l = 0; l <= 1; l += 0.025) {
-    for (let c = 0; c <= 0.4; c += 0.025) {
+  for (let li = 0; li <= 40; li += 1) {
+    for (let ci = 0; ci <= 16; ci += 1) {
       for (let h = 0; h < 360; h += 15) {
+        const [l, c] = [li / 40, ci / 40];
         expect(oklchToHexInGamut([l, c, h])).toBe(culoriHex(l, c, h));
       }
     }
@@ -39,10 +40,15 @@ test('gives the hex culori gives, inside sRGB, outside it and at its edges', () 
   }
 });
 
-test('reads hex as culori does', () => {
+test('reads #rrggbb and #rgb as culori does, and throws on anything else', () => {
+  // A sample across the cube: enough to catch a mistyped constant.
+  const hexes = ['#fff', '#0a5', '#808080'];
   for (let v = 0; v <= 0xffffff; v += 0x010101 * 7 + 0x1234) {
-    const hex = `#${v.toString(16).padStart(6, '0')}`;
+    hexes.push(`#${v.toString(16).padStart(6, '0')}`);
+  }
+  for (const hex of hexes) {
     const { l, c = 0, h = 0 } = oklch(hex)!;
     expect(hexToOklch(hex)).toEqual([l, c, h]);
   }
+  expect(() => hexToOklch('blue')).toThrow(/Unable to parse color/);
 });
