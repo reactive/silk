@@ -2,6 +2,7 @@
   "expo": {
     "name": "Silk Native Example",
     "slug": "silk-native-example",
+    "scheme": "silkexample",
     "version": "0.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
