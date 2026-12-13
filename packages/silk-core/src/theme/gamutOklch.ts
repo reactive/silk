@@ -100,17 +100,15 @@ export function oklchToHexInGamut([l, c, h]: Oklch): string {
   if (!inSrgb(gray)) return formatHex(gray);
   let start = 0;
   let end = c;
-  let fits = 0;
   while (end - start > CHROMA_RESOLUTION) {
     const tried = start + (end - start) * 0.5;
     if (inSrgb(oklchToRgb(l, tried, h))) {
-      fits = tried;
       start = tried;
     } else {
       end = tried;
     }
   }
-  return formatHex(oklchToRgb(l, fits, h));
+  return formatHex(oklchToRgb(l, start, h));
 }
 
 /** A hex color in OKLCH; an achromatic color has hue 0. */
