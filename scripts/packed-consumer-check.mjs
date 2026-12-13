@@ -287,8 +287,8 @@ try {
   if (!theme.semantic.color.tones.success || !theme.semantic.shadow.raised) {
     throw new Error('Packed createTheme missing Stage 2 semantic tokens');
   }
-  // Code derived from culori ships its MIT notice (a comment above a
-  // type-only import would be dropped from the build).
+  // Code derived from culori ships its MIT notice, as a `/*!` comment that
+  // tsc and minifiers keep.
   const gamut = readFileSync(
     join(fixture, 'node_modules/@reactive/silk-core/dist/theme/gamutOklch.js'),
     'utf8',

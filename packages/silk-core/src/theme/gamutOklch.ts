@@ -1,6 +1,20 @@
-// culori's notice goes after the imports: tsc drops the comments above a
-// type-only import, and the notice must ship in the built JavaScript
-// (test:packed checks).
+/*!
+ * Derived from culori, MIT License, Copyright (c) 2018 Dan Burzo:
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions: The above copyright
+ * notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
+ * WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+ * THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+ * FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ * THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
 import { oklabToLinear, rgbToOklab } from '../color/oklab.js';
 import { type Oklch, oklchToOklab } from '../color/oklch.js';
 import { encodeUnit, formatRgb, type Rgb, toByte } from '../color/srgb.js';
@@ -16,44 +30,30 @@ import { contrastRatio, parseHexChannels } from './colorMath.js';
 // (gamutOklch.test.ts compares the two). culori itself ships every color space
 // it knows, about 128 KB, even from 'culori/fn' in a bundler that doesn't
 // tree-shake, such as Metro.
-//
-// Derived from culori, MIT License, Copyright (c) 2018 Dan Burzo:
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions: The above copyright
-// notice and this permission notice shall be included in all copies or
-// substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
-// WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
-// THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
-// FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-// TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
-// THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-/** OKLCH to sRGB channels, 0–1 inside sRGB and beyond it outside. */
-function oklchToRgb(l: number, c: number, h: number): Rgb {
+/** Gamma-encoded sRGB channels, 0–1 inside sRGB and beyond it outside. */
+type UnitRgb = readonly [red: number, green: number, blue: number];
+
+/** OKLCH to sRGB channels, unclipped. */
+function oklchToRgb(l: number, c: number, h: number): UnitRgb {
   const [red, green, blue] = oklabToLinear(oklchToOklab(l, c, h));
   return [encodeUnit(red), encodeUnit(green), encodeUnit(blue)];
 }
 
 /** sRGB channels, 0–255, to OKLCH; an achromatic color has hue 0. */
-function rgbToOklch([red, green, blue]: Rgb): Oklch {
-  const [l, a, b] = rgbToOklab([red, green, blue]);
+function rgbToOklch(rgb: Rgb): Oklch {
+  const [l, a, b] = rgbToOklab(rgb);
   // A gray's a and b come out a hair off 0, which would give it some hue.
-  if (red === green && green === blue) return [l, 0, 0];
-  const c = Math.sqrt(a * a + b * b);
+  const c = rgb[0] === rgb[1] && rgb[1] === rgb[2] ? 0 : Math.sqrt(a * a + b * b);
   if (!c) return [l, 0, 0];
   const h = ((Math.atan2(b, a) * 180) / Math.PI) % 360;
   return [l, c, h < 0 ? h + 360 : h];
 }
 
-const inSrgb = (rgb: Rgb) => rgb.every((channel) => channel >= 0 && channel <= 1);
+const inSrgb = (rgb: UnitRgb) => rgb.every((channel) => channel >= 0 && channel <= 1);
 
-/** `#rrggbb` for 0–1 sRGB channels, each clipped. */
-function formatHex([red, green, blue]: Rgb): string {
+/** `#rrggbb`, clipping each channel. */
+function formatHex([red, green, blue]: UnitRgb): string {
   return formatRgb([toByte(red), toByte(green), toByte(blue)]);
 }
 

@@ -21,8 +21,11 @@ export function oklabToLinear([l, a, b]: Oklab): LinearRgb {
   ];
 }
 
-/** Linear-light sRGB to OKLab. */
-export function linearToOklab([r, g, b]: LinearRgb): Oklab {
+/** sRGB channels to OKLab. */
+export function rgbToOklab([red, green, blue]: Rgb): Oklab {
+  const r = linearize(red);
+  const g = linearize(green);
+  const b = linearize(blue);
   const long = Math.cbrt(0.412221469470763 * r + 0.5363325372617348 * g + 0.0514459932675022 * b);
   const medium = Math.cbrt(
     0.2119034958178252 * r + 0.6806995506452344 * g + 0.1073969535369406 * b,
@@ -41,11 +44,6 @@ export function linearToOklab([r, g, b]: LinearRgb): Oklab {
 export function oklabToRgb(lab: Oklab): Rgb {
   const [r, g, b] = oklabToLinear(lab);
   return [encode(r), encode(g), encode(b)];
-}
-
-/** sRGB channels to OKLab. */
-export function rgbToOklab([red, green, blue]: Rgb): Oklab {
-  return linearToOklab([linearize(red), linearize(green), linearize(blue)]);
 }
 
 /** `from` blended toward `to` in OKLab, weighting `to` by `amount` (0–1). */

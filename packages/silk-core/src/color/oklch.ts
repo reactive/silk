@@ -10,7 +10,8 @@ export type Oklch = readonly [l: number, c: number, h: number];
 
 /** OKLCH to OKLab, in culori's order of operations (the theme generators' palettes depend on it). */
 export function oklchToOklab(l: number, c: number, h: number): Oklab {
-  return [l, c ? c * Math.cos((h / 180) * Math.PI) : 0, c ? c * Math.sin((h / 180) * Math.PI) : 0];
+  const hue = (h / 180) * Math.PI;
+  return [l, c ? c * Math.cos(hue) : 0, c ? c * Math.sin(hue) : 0];
 }
 
 /**
