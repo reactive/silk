@@ -39,7 +39,7 @@ import { SafeAreaView, ScrollView, StyleSheet } from 'react-native';
 const paired = generatePairedPalette('#0ea5e9');
 const proseFiller = Array.from({ length: 40 }, () => 'word').join(' ');
 
-/** Silk's gestures (Switch, Slider) need Gesture Handler's root on iOS and Android. */
+/** `Switch`'s drag needs Gesture Handler's root on iOS and Android. */
 export function App(): JSX.Element {
   return (
     <GestureHandlerRootView style={styles.root}>

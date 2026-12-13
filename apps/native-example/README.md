@@ -23,15 +23,17 @@ yarn workspace @reactive/silk-native-example web
 yarn workspace @reactive/silk-native-example export:web
 ```
 
-`npx expo install --check` flags Reanimated, worklets and Gesture Handler because Expo 57
-bundles older versions than silk-native supports. Keep the pinned versions.
+`android` and `ios` build and launch a development build (`expo run:*`; generated `android/` and
+`ios/` are ignored). Expo Go can't run the example: it ships older Reanimated, worklets and Gesture
+Handler than silk-native needs, which is also why `package.json` excludes them from Expo's version
+check.
 
 ## Exit demo
 
 `App.tsx` exercises layout, visual, and form components across recipe axes,
 densities, light/dark, a tenant theme (`generatePairedPalette` → `createTheme`),
 nested providers, pressed/disabled, long text, wrap / row-reverse / baseline /
-rail. Native `Slider` is deferred (see API_POLICY).
+rail.
 
 ## Manual device checklist
 
