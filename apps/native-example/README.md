@@ -23,6 +23,9 @@ yarn workspace @reactive/silk-native-example web
 yarn workspace @reactive/silk-native-example export:web
 ```
 
+`npx expo install --check` flags Reanimated, worklets and Gesture Handler because Expo 57
+bundles older versions than silk-native supports. Keep the pinned versions.
+
 ## Exit demo
 
 `App.tsx` exercises layout, visual, and form components across recipe axes,
