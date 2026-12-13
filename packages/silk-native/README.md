@@ -12,11 +12,12 @@ yarn add @reactive/silk-native @reactive/silk-core react react-native \
 ```
 
 Reanimated needs the worklets Babel plugin; Expo's Babel preset adds it.
+Wrap the app in Gesture Handler's `GestureHandlerRootView`: on iOS and Android, `Slider`,
+`Switch` and `Pager` need it (Silk's dialogs and popovers bring their own).
+
 With Expo, add these with your package manager rather than `npx expo install`, which picks the
 SDK's versions (SDK 57's are below silk-native's), list the three gesture packages in
 `expo.install.exclude`, and run a development build: Expo Go can't load newer native code.
-Wrap the app in Gesture Handler's `GestureHandlerRootView`: on iOS and Android, `Slider`,
-`Switch` and `Pager` need it (Silk's dialogs and popovers bring their own).
 
 ## Quick start
 
