@@ -15,7 +15,7 @@ This document describes how the system is built today. The _why_ — goals, cons
 
 Subpaths on core: `@reactive/silk-core`, `/tokens`, `/theme`, `/recipes`, `/models`, `/color`.
 
-Inside core, `color/` (OKLCH and sRGB conversion, imports nothing) sits under `tokens/`, which sits under `theme/`. The generators' gamut mapping lives in `theme/gamutOklch.ts`, which `createTheme` never loads; it matches culori's output, and culori is only a dev dependency that its test compares against.
+Inside core, `color/` (OKLCH and sRGB conversion, imports nothing) sits under `tokens/`, which sits under `theme/`. `color/oklab.ts` and `color/srgb.ts` are Silk's one copy of the OKLCH and sRGB math. The generators' gamut mapping (lowering chroma until a color fits sRGB) lives in `theme/gamutOklch.ts`, built on them, which `createTheme` never loads; it matches culori's output, and culori is only a dev dependency that its test compares against.
 Native exports only `.` (root).
 
 **Repo layout:** publishable libraries live under `packages/`; runnable consumers (Storybook docs, Expo native example) live under `apps/`.

@@ -1,5 +1,8 @@
 import { expect, test } from '@rstest/core';
 import { clampChroma, formatHex, oklch } from 'culori';
+import { oklabToLinear } from '../color/oklab.js';
+import { oklch as silkOklch } from '../color/oklch.js';
+import { encodeUnit } from '../color/srgb.js';
 import * as palette from '../tokens/palette.js';
 import * as coordinates from '../tokens/paletteOklch.js';
 import { hexToOklch, oklchToHexInGamut } from './gamutOklch.js';
@@ -10,6 +13,32 @@ test('both converters resolve every built-in color to the same hex', () => {
     expect(scale.map(oklchToHexInGamut)).toEqual(
       Object.values(resolved),
     );
+  }
+});
+
+test('both converters give the same hex for every color inside sRGB', () => {
+  const inSrgb = (l: number, c: number, h: number) => {
+    const hue = (h * Math.PI) / 180;
+    return oklabToLinear([l, c * Math.cos(hue), c * Math.sin(hue)])
+      .map(encodeUnit)
+      .every((channel) => channel >= 0 && channel <= 1);
+  };
+  // Colors whose hex differed while oklch() had its own, rounded constants.
+  for (const [l, c, h] of [
+    [0.4425, 0.1375, 18],
+    [0.755, 0.12, 88.5],
+    [0.7700, 0.1275, 357],
+  ] as const) {
+    expect(silkOklch(l, c, h)).toBe(oklchToHexInGamut([l, c, h]));
+  }
+  for (let l = 0; l <= 1; l += 0.02) {
+    for (let c = 0; c <= 0.32; c += 0.02) {
+      for (let h = 0; h < 360; h += 5) {
+        if (inSrgb(l, c, h)) {
+          expect([l, c, h, silkOklch(l, c, h)]).toEqual([l, c, h, oklchToHexInGamut([l, c, h])]);
+        }
+      }
+    }
   }
 });
 
