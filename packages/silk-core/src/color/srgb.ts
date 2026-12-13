@@ -7,7 +7,7 @@ export type Rgb = readonly [red: number, green: number, blue: number];
  * A 0–1 sRGB channel as linear light. Unclipped: a channel outside 0–1, from a
  * color outside sRGB, mirrors around 0.
  */
-export function linearizeUnit(c: number): number {
+function linearizeUnit(c: number): number {
   const abs = Math.abs(c);
   return abs <= 0.04045 ? c / 12.92 : (Math.sign(c) || 1) * ((abs + 0.055) / 1.055) ** 2.4;
 }

@@ -1,22 +1,21 @@
 // culori's notice goes after the imports: tsc drops the comments above a
 // type-only import, and the notice must ship in the built JavaScript
 // (test:packed checks).
-import { linearToOklab, oklabToLinear } from '../color/oklab.js';
-import type { Oklch } from '../color/oklch.js';
-import { encodeUnit, linearize, toByte } from '../color/srgb.js';
+import { oklabToLinear, rgbToOklab } from '../color/oklab.js';
+import { type Oklch, oklchToOklab } from '../color/oklch.js';
+import { encodeUnit, formatRgb, type Rgb, toByte } from '../color/srgb.js';
 import { contrastRatio, parseHexChannels } from './colorMath.js';
-
-type Triple = [number, number, number];
 
 // The generators' OKLCH math. Unlike oklch(), which clips each sRGB channel,
 // this maps a color outside sRGB into it by lowering chroma, keeping lightness
 // and hue.
 //
 // It does what culori 4.0.2 does for clampChroma(color, 'oklch'), formatHex
-// and parsing hex as OKLCH, with its order of operations (color/oklab.ts has
-// its constants), so every palette keeps its hex (gamutOklch.test.ts compares
-// the two). culori itself ships every color space it knows, about 128 KB, even
-// from 'culori/fn' in a bundler that doesn't tree-shake, such as Metro.
+// and parsing hex as OKLCH, with its order of operations (color/ holds its
+// constants and shared steps), so every palette keeps its hex
+// (gamutOklch.test.ts compares the two). culori itself ships every color space
+// it knows, about 128 KB, even from 'culori/fn' in a bundler that doesn't
+// tree-shake, such as Metro.
 //
 // Derived from culori, MIT License, Copyright (c) 2018 Dan Burzo:
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -35,30 +34,27 @@ type Triple = [number, number, number];
 // THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /** OKLCH to sRGB channels, 0–1 inside sRGB and beyond it outside. */
-function oklchToRgb(l: number, c: number, h: number): Triple {
-  const a = c ? c * Math.cos((h / 180) * Math.PI) : 0;
-  const b = c ? c * Math.sin((h / 180) * Math.PI) : 0;
-  const [red, green, blue] = oklabToLinear([l, a, b]);
+function oklchToRgb(l: number, c: number, h: number): Rgb {
+  const [red, green, blue] = oklabToLinear(oklchToOklab(l, c, h));
   return [encodeUnit(red), encodeUnit(green), encodeUnit(blue)];
 }
 
 /** sRGB channels, 0–255, to OKLCH; an achromatic color has hue 0. */
-function rgbToOklch([red, green, blue]: Triple): Oklch {
-  const [l, a, yb] = linearToOklab([linearize(red), linearize(green), linearize(blue)]);
+function rgbToOklch([red, green, blue]: Rgb): Oklch {
+  const [l, a, b] = rgbToOklab([red, green, blue]);
   // A gray's a and b come out a hair off 0, which would give it some hue.
   if (red === green && green === blue) return [l, 0, 0];
-  const c = Math.sqrt(a * a + yb * yb);
+  const c = Math.sqrt(a * a + b * b);
   if (!c) return [l, 0, 0];
-  const h = ((Math.atan2(yb, a) * 180) / Math.PI) % 360;
+  const h = ((Math.atan2(b, a) * 180) / Math.PI) % 360;
   return [l, c, h < 0 ? h + 360 : h];
 }
 
-const inSrgb = (rgb: Triple) => rgb.every((channel) => channel >= 0 && channel <= 1);
+const inSrgb = (rgb: Rgb) => rgb.every((channel) => channel >= 0 && channel <= 1);
 
-/** `#rrggbb` for sRGB channels, each clipped to 0–1 (NaN writes 00). */
-function formatHex(rgb: Triple): string {
-  const [r, g, b] = rgb.map(toByte);
-  return `#${((1 << 24) | (r! << 16) | (g! << 8) | b!).toString(16).slice(1)}`;
+/** `#rrggbb` for 0–1 sRGB channels, each clipped. */
+function formatHex([red, green, blue]: Rgb): string {
+  return formatRgb([toByte(red), toByte(green), toByte(blue)]);
 }
 
 // The bisection stops once chroma is known this closely: culori's step, its
