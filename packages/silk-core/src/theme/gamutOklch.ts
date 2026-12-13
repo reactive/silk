@@ -1,4 +1,4 @@
-// culori's notice goes below the imports: tsc drops the comments above a
+// culori's notice goes after the imports: tsc drops the comments above a
 // type-only import, and the notice must ship in the built JavaScript
 // (test:packed checks).
 import type { Oklch } from '../color/oklch.js';

@@ -293,11 +293,16 @@ try {
     join(fixture, 'node_modules/@reactive/silk-core/dist/theme/gamutOklch.js'),
     'utf8',
   );
-  if (
-    !gamut.includes('Copyright (c) 2018 Dan Burzo') ||
-    !gamut.includes('THE SOFTWARE IS PROVIDED "AS IS"')
-  ) {
-    throw new Error('Packed silk-core theme/gamutOklch.js missing culori MIT notice');
+  for (const needle of [
+    'Copyright (c) 2018 Dan Burzo',
+    'Permission is hereby granted',
+    'shall be included in all copies',
+    'THE SOFTWARE IS PROVIDED "AS IS"',
+    'THE USE OR OTHER DEALINGS IN THE SOFTWARE',
+  ]) {
+    if (!gamut.includes(needle)) {
+      throw new Error(`Packed theme/gamutOklch.js missing culori's notice: ${needle}`);
+    }
   }
 
   assertClassNameParity(distDir, css);
