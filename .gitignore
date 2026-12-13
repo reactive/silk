@@ -15,8 +15,10 @@ scripts/.perf-tmp
 storybook-static
 apps/docs/.storybook-serve
 
-# Expo local state
+# Expo local state, and the native example's prebuild output
 .expo/
+apps/native-example/android
+apps/native-example/ios
 
 # Test / coverage
 coverage

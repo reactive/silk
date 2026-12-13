@@ -6,6 +6,12 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "platforms": ["ios", "android", "web"],
+    "android": {
+      "package": "io.reactive.silkexample"
+    },
+    "ios": {
+      "bundleIdentifier": "io.reactive.silkexample"
+    },
     "web": {
       "bundler": "metro"
     }

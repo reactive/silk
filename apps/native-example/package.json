@@ -9,8 +9,8 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "export:web": "expo export --platform web",
     "test": "node --experimental-strip-types scripts/smoke.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
@@ -19,6 +19,7 @@
     "@reactive/silk-core": "workspace:*",
     "@reactive/silk-native": "workspace:*",
     "expo": "~57.0.34",
+    "expo-dev-client": "~57.0.22",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -27,6 +28,15 @@
     "react-native-reanimated": "4.6.0",
     "react-native-web": "~0.21.0",
     "react-native-worklets": "0.12.2"
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-worklets"
+      ]
+    }
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
