@@ -16,6 +16,7 @@ yarn workspace @reactive/silk-native build
 yarn workspace @reactive/silk-native-example test
 
 # Expo
+yarn workspace @reactive/silk-native-example android
 yarn workspace @reactive/silk-native-example start
 yarn workspace @reactive/silk-native-example web
 
@@ -24,7 +25,7 @@ yarn workspace @reactive/silk-native-example export:web
 ```
 
 `android` and `ios` build and launch a development build (`expo run:*`; generated `android/` and
-`ios/` are ignored). Expo Go can't run the example: it ships older Reanimated, worklets and Gesture
+`ios/` are ignored), and `start` serves an installed one. Expo Go can't run the example: it ships older Reanimated, worklets and Gesture
 Handler than silk-native needs, which is also why `package.json` excludes them from Expo's version
 check.
 
