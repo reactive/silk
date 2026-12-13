@@ -1,27 +1,96 @@
-// The generators' OKLCH math, and the only module that imports culori, so
-// createTheme never pulls it in. Unlike color/oklch.ts, which clips each sRGB
-// channel, this maps a color outside sRGB into it by lowering chroma, keeping
-// lightness and hue.
-import { clampChroma, formatHex, oklch as parseOklch } from 'culori';
-import type { Oklch } from '../color/oklch.js';
-import { contrastRatio } from './colorMath.js';
+/*!
+ * Derived from culori, MIT License, Copyright (c) 2018 Dan Burzo:
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions: The above copyright
+ * notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
+ * WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+ * THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+ * FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ * TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+ * THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+import { oklabToLinear, rgbToOklab } from '../color/oklab.js';
+import { type Oklch, oklchToOklab } from '../color/oklch.js';
+import { encodeUnit, formatRgb, type Rgb, toByte } from '../color/srgb.js';
+import { contrastRatio, parseHexChannels } from './colorMath.js';
+
+// The generators' OKLCH math. Unlike oklch(), which clips each sRGB channel,
+// this maps a color outside sRGB into it by lowering chroma, keeping lightness
+// and hue.
+//
+// It does what culori 4.0.2 does for clampChroma(color, 'oklch'), formatHex
+// and parsing hex as OKLCH, with its order of operations (color/ holds its
+// constants and shared steps), so every palette keeps its hex
+// (gamutOklch.test.ts compares the two). culori itself ships every color space
+// it knows, about 128 KB, even from 'culori/fn' in a bundler that doesn't
+// tree-shake, such as Metro.
+
+/** Gamma-encoded sRGB channels, 0–1 inside sRGB and beyond it outside. */
+type UnitRgb = readonly [red: number, green: number, blue: number];
+
+/** OKLCH to sRGB channels, unclipped. */
+function oklchToRgb(l: number, c: number, h: number): UnitRgb {
+  const [red, green, blue] = oklabToLinear(oklchToOklab(l, c, h));
+  return [encodeUnit(red), encodeUnit(green), encodeUnit(blue)];
+}
+
+/** sRGB channels, 0–255, to OKLCH; an achromatic color has hue 0. */
+function rgbToOklch(rgb: Rgb): Oklch {
+  const [l, a, b] = rgbToOklab(rgb);
+  const [red, green, blue] = rgb;
+  // A gray's a and b come out a hair off 0, which would give it some hue.
+  if (red === green && green === blue) return [l, 0, 0];
+  const c = Math.sqrt(a * a + b * b);
+  if (!c) return [l, 0, 0];
+  const h = ((Math.atan2(b, a) * 180) / Math.PI) % 360;
+  return [l, c, h < 0 ? h + 360 : h];
+}
+
+const inSrgb = (rgb: UnitRgb) => rgb.every((channel) => channel >= 0 && channel <= 1);
+
+/** `#rrggbb`, clipping each channel. */
+function formatHex([red, green, blue]: UnitRgb): string {
+  return formatRgb([toByte(red), toByte(green), toByte(blue)]);
+}
+
+// The bisection stops once chroma is known this closely: culori's step, its
+// OKLCH chroma range (0–0.4) over 2^13. Another step gives other hex.
+const CHROMA_RESOLUTION = 0.4 / 2 ** 13;
 
 /** `#rrggbb` for an OKLCH color, lowering chroma until it fits sRGB. */
 export function oklchToHexInGamut([l, c, h]: Oklch): string {
-  const hex = formatHex(clampChroma({ mode: 'oklch', l, c, h }, 'oklch'));
-  if (!hex) {
-    throw new Error(`Failed to serialize oklch(${l}, ${c}, ${h}) to hex`);
+  const rgb = oklchToRgb(l, c, h);
+  if (inSrgb(rgb)) return formatHex(rgb);
+  const gray = oklchToRgb(l, 0, h);
+  // Not even its gray fits (lightness at the very edge): clip each channel.
+  if (!inSrgb(gray)) return formatHex(gray);
+  // `start` is always a chroma that fits: 0 (the gray) until a step finds more.
+  let start = 0;
+  let end = c;
+  while (end - start > CHROMA_RESOLUTION) {
+    const tried = start + (end - start) * 0.5;
+    if (inSrgb(oklchToRgb(l, tried, h))) {
+      start = tried;
+    } else {
+      end = tried;
+    }
   }
-  return hex.toLowerCase();
+  return formatHex(oklchToRgb(l, start, h));
 }
 
 /** A hex color in OKLCH; an achromatic color has hue 0. */
 export function hexToOklch(hex: string): Oklch {
-  const color = parseOklch(hex);
-  if (!color) {
+  const channels = parseHexChannels(hex);
+  if (!channels) {
     throw new Error(`Unable to parse color: ${hex}`);
   }
-  return [color.l, color.c ?? 0, color.h ?? 0];
+  return rgbToOklch(channels);
 }
 
 /** `hex` moved to lightness `l`, keeping its chroma and hue. */

@@ -2,11 +2,17 @@
  * Imports nothing outside this folder, so a web view's bundle can take it alone
  * (`@reactive/silk-core/color`).
  */
-import { oklabToRgb } from './oklab.js';
+import { type Oklab, oklabToRgb } from './oklab.js';
 import { formatRgb } from './srgb.js';
 
 /** One color's OKLCH coordinates: lightness 0–1, chroma, hue in degrees. */
 export type Oklch = readonly [l: number, c: number, h: number];
+
+/** OKLCH to OKLab, in culori's order of operations (the theme generators' palettes depend on it). */
+export function oklchToOklab(l: number, c: number, h: number): Oklab {
+  const hue = (h / 180) * Math.PI;
+  return [l, c ? c * Math.cos(hue) : 0, c ? c * Math.sin(hue) : 0];
+}
 
 /**
  * `oklch()` without its input checks, for Silk's own trusted constants (the
@@ -19,8 +25,7 @@ export function resolveOklch(
   h: number,
   alpha?: number,
 ): string {
-  const hue = ((h % 360) * Math.PI) / 180;
-  return formatRgb(oklabToRgb([l, c * Math.cos(hue), c * Math.sin(hue)]), alpha);
+  return formatRgb(oklabToRgb(oklchToOklab(l, c, h)), alpha);
 }
 
 /**

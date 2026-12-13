@@ -287,6 +287,23 @@ try {
   if (!theme.semantic.color.tones.success || !theme.semantic.shadow.raised) {
     throw new Error('Packed createTheme missing Stage 2 semantic tokens');
   }
+  // Code derived from culori ships its MIT notice, as a `/*!` comment that
+  // tsc and minifiers keep.
+  const gamut = readFileSync(
+    join(fixture, 'node_modules/@reactive/silk-core/dist/theme/gamutOklch.js'),
+    'utf8',
+  );
+  for (const needle of [
+    'Copyright (c) 2018 Dan Burzo',
+    'Permission is hereby granted',
+    'shall be included in all copies',
+    'THE SOFTWARE IS PROVIDED "AS IS"',
+    'THE USE OR OTHER DEALINGS IN THE SOFTWARE',
+  ]) {
+    if (!gamut.includes(needle)) {
+      throw new Error(`Packed theme/gamutOklch.js missing culori's notice: ${needle}`);
+    }
+  }
 
   assertClassNameParity(distDir, css);
 

@@ -9,11 +9,22 @@ export function linearize(channel: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
+/**
+ * A linear-light channel gamma-encoded to 0–1, unclipped: one outside sRGB
+ * comes out below 0 or above 1.
+ */
+export function encodeUnit(linear: number): number {
+  return linear <= 0.0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - 0.055;
+}
+
+/** A 0–1 channel clipped to 0–1 and scaled to a 0–255 integer. */
+export function toByte(unit: number): number {
+  return Math.round(Math.min(1, Math.max(0, unit)) * 255);
+}
+
 /** A linear-light channel, gamma-encoded, clipped and scaled to 0–255. */
 export function encode(linear: number): number {
-  const gamma =
-    linear <= 0.0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - 0.055;
-  return Math.round(Math.min(1, Math.max(0, gamma)) * 255);
+  return toByte(encodeUnit(linear));
 }
 
 const hex = (n: number): string => n.toString(16).padStart(2, '0');

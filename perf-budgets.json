@@ -3,7 +3,7 @@
   "budgets": {
     "cssRaw": 130000,
     "cssGzip": 15000,
-    "sharedBaselineGzip": 3700,
+    "sharedBaselineGzip": 3850,
     "ssrMedianMsSoft": 5,
     "nativeIsolatedGzip": {
       "Box": 1300,
