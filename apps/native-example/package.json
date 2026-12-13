@@ -7,7 +7,7 @@
   "license": "MIT",
   "main": "index.ts",
   "scripts": {
-    "start": "expo start --dev-client",
+    "start": "expo start",
     "web": "expo start --web",
     "android": "expo run:android",
     "ios": "expo run:ios",
@@ -19,6 +19,7 @@
     "@reactive/silk-core": "workspace:*",
     "@reactive/silk-native": "workspace:*",
     "expo": "~57.0.34",
+    "expo-dev-client": "~57.0.22",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
