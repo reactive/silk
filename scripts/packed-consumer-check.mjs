@@ -287,6 +287,15 @@ try {
   if (!theme.semantic.color.tones.success || !theme.semantic.shadow.raised) {
     throw new Error('Packed createTheme missing Stage 2 semantic tokens');
   }
+  // Code derived from culori ships its MIT notice (a comment above a
+  // type-only import would be dropped from the build).
+  const gamut = readFileSync(
+    join(fixture, 'node_modules/@reactive/silk-core/dist/theme/gamutOklch.js'),
+    'utf8',
+  );
+  if (!gamut.includes('Copyright (c) 2018 Dan Burzo')) {
+    throw new Error('Packed silk-core theme/gamutOklch.js missing culori MIT notice');
+  }
 
   assertClassNameParity(distDir, css);
 
