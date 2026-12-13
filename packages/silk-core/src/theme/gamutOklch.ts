@@ -1,3 +1,8 @@
+import type { Oklch } from '../color/oklch.js';
+import { contrastRatio, parseHexChannels } from './colorMath.js';
+
+type Triple = [number, number, number];
+
 // The generators' OKLCH math. Unlike color/oklch.ts, which clips each sRGB
 // channel, this maps a color outside sRGB into it by lowering chroma, keeping
 // lightness and hue.
@@ -12,6 +17,8 @@
 // rounded: moving these onto them shifts a few generated colors (13 seeds in
 // 20,000, by up to 8/255), so it waits for a release that may change them.
 //
+// Below the imports, so the notice ships in the built JavaScript: tsc drops
+// the comments above a type-only import.
 // Derived from culori, MIT License, Copyright (c) 2018 Dan Burzo:
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -27,10 +34,6 @@
 // FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 // TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
 // THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-import type { Oklch } from '../color/oklch.js';
-import { contrastRatio, parseHexChannels } from './colorMath.js';
-
-type Triple = [number, number, number];
 
 /** An sRGB channel, 0–1, as linear light; negative values mirror. */
 function linearize(c: number): number {
@@ -98,6 +101,7 @@ export function oklchToHexInGamut([l, c, h]: Oklch): string {
   const gray = oklchToRgb(l, 0, h);
   // Not even its gray fits (lightness at the very edge): clip each channel.
   if (!inSrgb(gray)) return formatHex(gray);
+  // `start` is always a chroma that fits: 0 (the gray) until a step finds more.
   let start = 0;
   let end = c;
   while (end - start > CHROMA_RESOLUTION) {
