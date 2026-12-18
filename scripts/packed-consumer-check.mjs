@@ -213,7 +213,7 @@ try {
 
   // Under NodeNext with skipLibCheck, an extensionless relative specifier in a
   // .d.ts fails to resolve silently and the consumer typecheck below sees `any`.
-  const extensionless = /from ['"]\.\.?\/[^'"]*(?<!\.js)['"]/;
+  const extensionless = /(?:from |import\()['"]\.\.?\/[^'"]*(?<!\.js)['"]/;
   const unresolvable = listFiles(distDir, (name) => name.endsWith('.d.ts')).filter((file) =>
     extensionless.test(readFileSync(file, 'utf8')),
   );
