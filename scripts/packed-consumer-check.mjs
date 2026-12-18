@@ -422,7 +422,7 @@ export function Consumer(): JSX.Element {
         </Accordion.Item>
       </Accordion.Root>
       <Toggle {...toggleProps}>B</Toggle>
-      <ToggleGroup.Root {...toggleGroupProps} type="single">
+      <ToggleGroup.Root {...toggleGroupProps}>
         <ToggleGroup.Item value="a">A</ToggleGroup.Item>
       </ToggleGroup.Root>
       <ScrollArea {...scrollProps}>
