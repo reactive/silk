@@ -211,6 +211,18 @@ try {
     );
   }
 
+  // Under NodeNext with skipLibCheck, an extensionless relative specifier in a
+  // .d.ts fails to resolve silently and the consumer typecheck below sees `any`.
+  const extensionless = /(?:from |import\()['"]\.\.?\/[^'"]*(?<!\.js)['"]/;
+  const unresolvable = listFiles(distDir, (name) => name.endsWith('.d.ts')).filter((file) =>
+    extensionless.test(readFileSync(file, 'utf8')),
+  );
+  if (unresolvable.length) {
+    throw new Error(
+      `Declarations with extensionless relative imports:\n${unresolvable.join('\n')}`,
+    );
+  }
+
   const entryUrl = pathToFileURL(
     join(fixture, 'node_modules/@reactive/silk/dist/index.js'),
   ).href;
@@ -422,7 +434,7 @@ export function Consumer(): JSX.Element {
         </Accordion.Item>
       </Accordion.Root>
       <Toggle {...toggleProps}>B</Toggle>
-      <ToggleGroup.Root {...toggleGroupProps} type="single">
+      <ToggleGroup.Root {...toggleGroupProps}>
         <ToggleGroup.Item value="a">A</ToggleGroup.Item>
       </ToggleGroup.Root>
       <ScrollArea {...scrollProps}>
