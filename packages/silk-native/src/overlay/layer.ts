@@ -44,7 +44,8 @@ export interface OpenAutoFocusEvent {
 
 /**
  * Above the page, like `@reactive/silk`'s popover (`floatingZIndex.popover`),
- * so a body portal lands over anything the page layers below it.
+ * so a body portal lands over anything the page layers below it. Exported for
+ * apps that lay something of their own just under or over it on the web.
  */
 export const FLOATING_Z_INDEX = 40;
 

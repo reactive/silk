@@ -88,6 +88,7 @@ export { springMotion, useMotion } from './motion/useMotion.js';
 export type { Motion } from './motion/useMotion.js';
 export { Popover } from './components/Popover.js';
 export type { PopoverRootProps, PopoverContentProps } from './components/Popover.js';
+export { FLOATING_Z_INDEX } from './overlay/layer.js';
 export type { OpenAutoFocusEvent } from './overlay/layer.js';
 export { Tooltip } from './components/Tooltip.js';
 export type {
