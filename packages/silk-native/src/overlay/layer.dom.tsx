@@ -196,7 +196,8 @@ export function FloatingLayer({
         onFocusOutside={(event) => {
           if (onAnchor(event.target)) event.preventDefault();
         }}
-        onDismiss={onDismiss}
+        // Closed already, it leaves the next Escape to the page.
+        onDismiss={leaving ? undefined : onDismiss}
         {...PRESSES_STAY_INSIDE}
         style={{ ...styles.layer, ...(place ? placedStyle(place) : styles.unplaced) }}
       >

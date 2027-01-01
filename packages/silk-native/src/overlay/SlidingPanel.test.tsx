@@ -487,6 +487,10 @@ test('a popover that slides gives focus back as it closes, not once it is out, a
   rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} shown={false} />);
   expect(document.activeElement).toBe(screen.getByTestId('anchor'));
   expect(control.closest('[inert]')).not.toBeNull();
+  // An Escape now is the page's: the popover doesn't take (prevent) it.
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  act(() => void document.activeElement!.dispatchEvent(escape));
+  expect(escape.defaultPrevented).toBe(false);
   rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} />);
   expect(control.closest('[inert]')).toBeNull();
   expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
