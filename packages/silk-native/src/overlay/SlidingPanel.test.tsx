@@ -420,18 +420,21 @@ test('on the web, an Escape that something in the sheet took (prevented) leaves 
 function SlidingHarness({
   slides = true,
   shown = true,
+  onOpenAutoFocus,
 }: {
   readonly slides?: boolean;
   readonly shown?: boolean;
+  readonly onOpenAutoFocus?: () => void;
 }) {
   const anchor = useRef<ComponentRef<typeof View>>(null);
   const [asked, setAsked] = useState(false);
   return (
     <SilkProvider theme={theme}>
-      <View ref={anchor} />
+      <View ref={anchor} testID="anchor" tabIndex={-1} />
       <Popover.Root open={shown && !asked} onOpenChange={() => setAsked(true)} anchor={anchor}>
-        <Popover.Content slides={slides} testID="popover">
+        <Popover.Content slides={slides} testID="popover" onOpenAutoFocus={onOpenAutoFocus}>
           <Popover.ScrollView testID="scroll" />
+          <View role="button" tabIndex={0} testID="control" />
         </Popover.Content>
       </Popover.Root>
     </SilkProvider>
@@ -472,6 +475,22 @@ test('closed by its owner, a popover that slides shows until it is out, and can 
   rerender(<SlidingHarness />);
   expect(mocked.springs.at(-1)).toBe(0);
   expect(pressed()).toEqual([true, true]);
+});
+
+test('a popover that slides gives focus back as it closes, not once it is out, and takes it as it opens again', () => {
+  const onOpenAutoFocus = rs.fn();
+  const { rerender } = render(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} />);
+  const control = screen.getByTestId('control');
+  control.focus();
+  onOpenAutoFocus.mockClear();
+  mocked.finish = false;
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} shown={false} />);
+  expect(document.activeElement).toBe(screen.getByTestId('anchor'));
+  expect(control.closest('[inert]')).not.toBeNull();
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} />);
+  expect(control.closest('[inert]')).toBeNull();
+  expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(control);
 });
 
 test('a popover that slides, closed from the start, moves nothing', () => {

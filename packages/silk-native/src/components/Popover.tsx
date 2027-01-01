@@ -13,6 +13,7 @@ import {
 } from 'react';
 import {
   type StyleProp,
+  StyleSheet,
   useWindowDimensions,
   View,
   type ViewProps,
@@ -31,6 +32,7 @@ import { SlideScrollContext, useSlide } from '../overlay/useSlide.js';
 import { mapPopoverStyle } from '../styles/mappers/overlay.js';
 import { useComponentDefaults } from '../theme/SilkProvider.js';
 import { useTheme } from '../theme/ThemeProvider.js';
+import { WEB } from '../web/host.js';
 
 interface PopoverContextValue {
   readonly open: boolean;
@@ -190,7 +192,7 @@ function SlidingPopover({
   const slide = useSlide({ open: popover.open, onClose: popover.close, travel: height });
   if (!slide.presented) return null;
   return (
-    <CatchingLayer {...layer} onDismiss={slide.requestClose}>
+    <CatchingLayer {...layer} onDismiss={slide.requestClose} leaving={!popover.open}>
       <SlidingPanel
         {...surface}
         slide={slide}
@@ -199,11 +201,20 @@ function SlidingPopover({
       >
         {/* The handle's room, not padding, which a caller's own would replace. */}
         <View style={{ height: space[4] }} />
-        {children}
+        {WEB ? (
+          // Nor focused or typed in. It has no box, so the children are laid out as the panel's own.
+          <View {...{ inert: !popover.open }} style={styles.noBox}>
+            {children}
+          </View>
+        ) : (
+          children
+        )}
       </SlidingPanel>
     </CatchingLayer>
   );
 }
+
+const styles = StyleSheet.create({ noBox: { display: 'contents' } });
 
 export interface PopoverNamespace {
   readonly Root: typeof PopoverRoot;

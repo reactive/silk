@@ -35,7 +35,8 @@ import { type FloatingSide, type Placement, placeFloating, placedStyle } from '.
  * closing on scrolling that moves the anchor and on resizing the window,
  * scrolling the item that gets focus on open into view, and handing focus
  * back to the anchor (not to what held focus before; to the control inside
- * the anchor focus came from, if any) as it closes holding it.
+ * the anchor focus came from, if any) as it closes holding it (`leaving`, or
+ * unmounted).
  */
 export function FloatingLayer({
   anchor,
@@ -46,6 +47,7 @@ export function FloatingLayer({
   sideOffset,
   collisionPadding,
   onOpenAutoFocus,
+  leaving = false,
 }: FloatingLayerProps): JSX.Element | null {
   const layer = useRef<HTMLDivElement>(null);
   const host = useContext(FloatingHostContext);
@@ -54,6 +56,9 @@ export function FloatingLayer({
   // The effects below depend on it, and on `host`, to run once the layer exists.
   const client = useSyncExternalStore(subscribeNever, onClient, onServer);
   const anchorElement = () => (anchor.current ? element(anchor.current) : null);
+  /** Whether `target` is in the anchor, whose own press toggles the layer. */
+  const onAnchor = (target: EventTarget | null) =>
+    target instanceof Node && Boolean(anchorElement()?.contains(target));
   // The latest, so the page listeners below stay put while it is open.
   const dismiss = useRef(onDismiss);
   useLayoutEffect(() => {
@@ -88,27 +93,49 @@ export function FloatingLayer({
     });
   }, [client, host, anchor, side, align, sideOffset, collisionPadding]);
 
+  // A control inside the anchor that focus came in from (a tooltip's
+  // trigger is a box around one), which takes it back before the anchor.
+  const focusOrigin = useRef<HTMLElement>(undefined);
+  /** Hands focus that `self` holds back to the anchor; returns what held it. */
+  const handBackFocus = (self: HTMLElement | null) => {
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement) || !self?.contains(focused)) return undefined;
+    const origin = focusOrigin.current;
+    const anchorNode = anchorElement();
+    (origin && anchorNode?.contains(origin) ? origin : anchorNode)?.focus();
+    return focused;
+  };
   useLayoutEffect(() => {
     const self = layer.current;
-    // A control inside the anchor that focus came in from (a tooltip's
-    // trigger is a box around one), which takes it back before the anchor.
-    let focusOrigin: HTMLElement | undefined;
     const onFocusIn = ({ relatedTarget }: FocusEvent) => {
-      const anchorNode = anchorElement();
-      if (relatedTarget instanceof HTMLElement && anchorNode?.contains(relatedTarget)) {
-        focusOrigin = relatedTarget;
+      if (relatedTarget instanceof HTMLElement && onAnchor(relatedTarget)) {
+        focusOrigin.current = relatedTarget;
       }
     };
     self?.addEventListener('focusin', onFocusIn);
     return () => {
       self?.removeEventListener('focusin', onFocusIn);
       // Runs as it closes, before it leaves the page, so focus inside it is still there to see.
-      if (self?.contains(document.activeElement)) {
-        const anchorNode = anchorElement();
-        (focusOrigin && anchorNode?.contains(focusOrigin) ? focusOrigin : anchorNode)?.focus();
-      }
+      handBackFocus(self);
     };
   }, [client, host, anchor]);
+
+  const wasLeaving = useRef(leaving);
+  // What held focus in it as it began to leave.
+  const left = useRef<HTMLElement>(undefined);
+  useLayoutEffect(() => {
+    if (leaving === wasLeaving.current) return;
+    wasLeaving.current = leaving;
+    if (leaving) {
+      left.current = handBackFocus(layer.current);
+      return;
+    }
+    // Opened again on its way out, it takes focus as it did when it opened,
+    // which FocusScope does only as it mounts.
+    const event = new Event('open', { cancelable: true });
+    onOpenAutoFocus?.(event);
+    if (!event.defaultPrevented) (left.current ?? layer.current)?.focus();
+  }, [leaving]);
 
   useEffect(
     () =>
@@ -145,10 +172,6 @@ export function FloatingLayer({
       focused?.scrollIntoView?.({ block: 'nearest' });
     }
   };
-
-  /** Whether `target` is in the anchor, whose own press toggles the layer. */
-  const onAnchor = (target: EventTarget | null) =>
-    target instanceof Node && Boolean(anchorElement()?.contains(target));
 
   // Inside a dialog whose host hasn't mounted yet, it waits rather than open
   // at the end of the page and move (which would rebuild it).
