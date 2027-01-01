@@ -491,6 +491,11 @@ test('a popover that slides gives focus back as it closes, not once it is out, a
   expect(control.closest('[inert]')).toBeNull();
   expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(control);
+  // Left before it closed, as by a press on the anchor, which takes focus first.
+  screen.getByTestId('anchor').focus();
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} shown={false} />);
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} />);
+  expect(document.activeElement).toBe(control);
 });
 
 test('a popover that slides, closed from the start, moves nothing', () => {

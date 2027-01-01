@@ -99,6 +99,7 @@ export interface PopoverContentProps
    * It slides up from below the window into its place and drags down to
    * close, as a bottom sheet does, with a handle at its top: for a phone.
    * `Popover.ScrollView` hands a pull-down at its content's top to the drag.
+   * Changed while it is open, its content mounts anew.
    * @default false
    */
   readonly slides?: boolean;
@@ -202,7 +203,8 @@ function SlidingPopover({
         {/* The handle's room, not padding, which a caller's own would replace. */}
         <View style={{ height: space[4] }} />
         {WEB ? (
-          // Nor focused or typed in. It has no box, so the children are laid out as the panel's own.
+          // Nothing in it takes focus or a key on its way out either. It has no box, so the
+          // children are laid out as the panel's own. View's types lack `inert` (see `Pager`).
           <View {...{ inert: !popover.open }} style={styles.noBox}>
             {children}
           </View>

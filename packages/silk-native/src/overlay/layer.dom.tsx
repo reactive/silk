@@ -96,18 +96,18 @@ export function FloatingLayer({
   // A control inside the anchor that focus came in from (a tooltip's
   // trigger is a box around one), which takes it back before the anchor.
   const focusOrigin = useRef<HTMLElement>(undefined);
-  /** Hands focus that `self` holds back to the anchor; returns what held it. */
+  // What in it had focus last, for one that opens again on its way out.
+  const lastFocused = useRef<HTMLElement>(undefined);
   const handBackFocus = (self: HTMLElement | null) => {
-    const focused = document.activeElement;
-    if (!(focused instanceof HTMLElement) || !self?.contains(focused)) return undefined;
+    if (!self?.contains(document.activeElement)) return;
     const origin = focusOrigin.current;
     const anchorNode = anchorElement();
     (origin && anchorNode?.contains(origin) ? origin : anchorNode)?.focus();
-    return focused;
   };
   useLayoutEffect(() => {
     const self = layer.current;
-    const onFocusIn = ({ relatedTarget }: FocusEvent) => {
+    const onFocusIn = ({ target, relatedTarget }: FocusEvent) => {
+      if (target instanceof HTMLElement) lastFocused.current = target;
       if (relatedTarget instanceof HTMLElement && onAnchor(relatedTarget)) {
         focusOrigin.current = relatedTarget;
       }
@@ -121,20 +121,20 @@ export function FloatingLayer({
   }, [client, host, anchor]);
 
   const wasLeaving = useRef(leaving);
-  // What held focus in it as it began to leave.
-  const left = useRef<HTMLElement>(undefined);
   useLayoutEffect(() => {
     if (leaving === wasLeaving.current) return;
     wasLeaving.current = leaving;
     if (leaving) {
-      left.current = handBackFocus(layer.current);
+      handBackFocus(layer.current);
       return;
     }
-    // Opened again on its way out, it takes focus as it did when it opened,
-    // which FocusScope does only as it mounts.
+    // Opened again on its way out, its content is as it was left, so focus goes
+    // back to where it last was there. FocusScope moves it only as it mounts.
     const event = new Event('open', { cancelable: true });
     onOpenAutoFocus?.(event);
-    if (!event.defaultPrevented) (left.current ?? layer.current)?.focus();
+    if (event.defaultPrevented) return;
+    const last = lastFocused.current;
+    (last?.isConnected ? last : layer.current)?.focus();
   }, [leaving]);
 
   useEffect(
