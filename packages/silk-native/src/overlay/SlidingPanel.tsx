@@ -1,4 +1,12 @@
-import { type ComponentRef, type JSX, type ReactNode, type Ref, use, useState } from 'react';
+import {
+  type ComponentRef,
+  type JSX,
+  type ReactNode,
+  type Ref,
+  use,
+  useRef,
+  useState,
+} from 'react';
 import {
   type LayoutChangeEvent,
   ScrollView as RNScrollView,
@@ -87,10 +95,15 @@ function SlideScroll({
   ...props
 }: SlideScrollViewProps & { readonly link: SlideScrollLink }) {
   useScrollOffset(link.scrollRef, link.scrollY);
-  // The web's: whether the content has nothing to scroll. Rounded apart, so part of a pixel over still fits.
-  const [viewHeight, setViewHeight] = useState(0);
-  const [contentHeight, setContentHeight] = useState(0);
-  const fits = WEB && contentHeight <= viewHeight;
+  // Whether the content has nothing to scroll, which only the web asks.
+  const heights = useRef({ view: 0, content: 0 });
+  const [fits, setFits] = useState(WEB);
+  const measured = (height: Partial<typeof heights.current>) => {
+    if (!WEB) return;
+    Object.assign(heights.current, height);
+    // Part of a pixel over still fits.
+    setFits(heights.current.content < heights.current.view + 1);
+  };
   return (
     <AnimatedScrollView
       ref={(node: ComponentRef<typeof RNScrollView> | null) => {
@@ -103,11 +116,11 @@ function SlideScroll({
       {...props}
       contentContainerStyle={[contentContainerStyle, fits && styles.fits]}
       onLayout={(event: LayoutChangeEvent) => {
-        if (WEB) setViewHeight(Math.ceil(event.nativeEvent.layout.height));
+        measured({ view: event.nativeEvent.layout.height });
         onLayout?.(event);
       }}
       onContentSizeChange={(width: number, height: number) => {
-        if (WEB) setContentHeight(Math.floor(height));
+        measured({ content: height });
         onContentSizeChange?.(width, height);
       }}
     />

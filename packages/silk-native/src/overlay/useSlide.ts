@@ -69,8 +69,11 @@ export function useSlide({
   readonly open: boolean;
   /** Asked to close, by a drag or through `requestClose`. */
   readonly onClose: () => void;
-  /** How far below its rest it is out of the window. Default: its height, which a panel at the foot needs. */
-  readonly travel?: number;
+  /**
+   * How far below its rest it is out of the window: its own `height`, for one
+   * that rests on the window's foot.
+   */
+  readonly travel: number | 'height';
 }): Slide {
   // Slides until reduced motion is known.
   const reduced = useMotionPreference() === 'reduced';
@@ -82,7 +85,7 @@ export function useSlide({
 
   const offset = useSharedValue(screen.height);
   const height = useSharedValue(screen.height);
-  const away = useSharedValue(travel);
+  const away = useSharedValue<number | 'height'>(travel);
   const sliding = useSharedValue(false);
   // A finger holds the panel: React's answers wait for its release.
   const dragging = useSharedValue(false);
@@ -136,7 +139,7 @@ export function useSlide({
   const slideOut = (velocity: number) => {
     'worklet';
     sliding.value = true;
-    settle(away.value ?? height.value, Math.max(0, velocity), () => {
+    settle(away.value === 'height' ? height.value : away.value, Math.max(0, velocity), () => {
       'worklet';
       sliding.value = false;
       scheduleOnRN(unmountIfClosed);
@@ -150,7 +153,7 @@ export function useSlide({
     if (open) {
       sliding.value = false;
       settle(0, 0);
-    } else if (!sliding.value) slideOut(0);
+    } else if (presented && !sliding.value) slideOut(0);
   }, [open]);
   // Asked to close but kept open: back to rest, from wherever it got to
   // (held, the release settles it).

@@ -73,7 +73,7 @@ export function mapDialogStyle(
 
 /**
  * @internal The handle of a panel that slides and drags (`SlidingPanel`),
- * centered over its top padding.
+ * centered over the room the panel's owner leaves at its top.
  */
 export function mapSlideHandleStyle(theme: Theme): RnViewStyle {
   const { color, radius, space } = theme.semantic;

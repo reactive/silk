@@ -40,7 +40,7 @@ function DraggableSheet({
 }: DialogContentProps): JSX.Element {
   const { open, onOpenChange } = useDialogContext('Content');
   const { veil, panel } = useDialogStyle({ size, placement: 'bottom' });
-  const slide = useSlide({ open, onClose: () => onOpenChange(false) });
+  const slide = useSlide({ open, onClose: () => onOpenChange(false), travel: 'height' });
   const { offset, height } = slide;
   // A dependency array for the same reason as `SlidingPanel`'s.
   const veilMotion = useAnimatedStyle(

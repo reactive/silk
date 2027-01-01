@@ -191,7 +191,12 @@ function SlidingPopover({
   if (!slide.presented) return null;
   return (
     <CatchingLayer {...layer} onDismiss={slide.requestClose}>
-      <SlidingPanel {...surface} slide={slide}>
+      <SlidingPanel
+        {...surface}
+        slide={slide}
+        // On its way out it is closed: nothing in it can be pressed, or pointed at.
+        {...(popover.open ? {} : { pointerEvents: 'none' as const })}
+      >
         {/* The handle's room, not padding, which a caller's own would replace. */}
         <View style={{ height: space[4] }} />
         {children}

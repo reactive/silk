@@ -458,12 +458,20 @@ test('a popover that slides closes once thrown past half its own height, however
 test('closed by its owner, a popover that slides shows until it is out, and can open again on the way', () => {
   const { rerender } = render(<SlidingHarness />);
   mocked.finish = false;
+  const takesPresses = () =>
+    getComputedStyle(screen.getByTestId('popover')).pointerEvents !== 'none';
+  expect(takesPresses()).toBe(true);
   rerender(<SlidingHarness shown={false} />);
   expect(mocked.springs.at(-1)).toBe(WINDOW_HEIGHT);
-  expect(screen.getByTestId('popover')).toBeTruthy();
+  expect(takesPresses()).toBe(false);
   rerender(<SlidingHarness />);
   expect(mocked.springs.at(-1)).toBe(0);
-  expect(screen.getByTestId('popover')).toBeTruthy();
+  expect(takesPresses()).toBe(true);
+});
+
+test('a popover that slides links its ScrollView to its drag', () => {
+  render(<SlidingHarness />);
+  expect(mocked.scrolls).toHaveLength(1);
 });
 
 test('on the web, content with nothing to scroll leaves a vertical drag to the panel, and taller content to the browser', () => {
