@@ -27,4 +27,5 @@ export const Dialog: DialogNamespace = {
 };
 
 export type { DialogContentProps, DialogRootProps, DialogTitleProps } from './BaseDialog.js';
+/** The public name of `Dialog.ScrollView`'s and `Popover.ScrollView`'s props. */
 export type { SlideScrollViewProps as SheetScrollViewProps } from '../../overlay/SlidingPanel.js';

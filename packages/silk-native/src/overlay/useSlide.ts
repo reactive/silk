@@ -69,7 +69,7 @@ export function useSlide({
   readonly open: boolean;
   /** Asked to close, by a drag or through `requestClose`. */
   readonly onClose: () => void;
-  /** How far below its rest it is out of the window. Default: its height, for a panel at the window's foot. */
+  /** How far below its rest it is out of the window. Default: its height, which a panel at the foot needs. */
   readonly travel?: number;
 }): Slide {
   // Slides until reduced motion is known.
@@ -102,6 +102,7 @@ export function useSlide({
 
   // The gesture is made once; these keep its calls into React current.
   const latest = useRef({ open, onClose });
+  // Counts asks to close, so a render after each can settle a panel its owner kept open.
   const [closeAsks, setCloseAsks] = useState(0);
   useLayoutEffect(() => {
     latest.current = { open, onClose };

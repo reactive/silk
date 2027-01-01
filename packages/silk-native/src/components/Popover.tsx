@@ -11,12 +11,22 @@ import {
   useContext,
   useMemo,
 } from 'react';
-import { type StyleProp, useWindowDimensions, View, type ViewProps, type ViewStyle } from 'react-native';
+import {
+  type StyleProp,
+  useWindowDimensions,
+  View,
+  type ViewProps,
+  type ViewStyle,
+} from 'react-native';
 // The platform's layer: `layer.modal` on native, `layer.dom` on the web (package.json `imports`).
 import { CatchingLayer } from '#floating-layer';
 import type { FloatingLayerProps, OpenAutoFocusEvent } from '../overlay/layer.js';
 import type { FloatingAlign, FloatingSide } from '../overlay/place.js';
-import { SlideScrollView, type SlideScrollViewProps, SlidingPanel } from '../overlay/SlidingPanel.js';
+import {
+  SlideScrollView,
+  type SlideScrollViewProps,
+  SlidingPanel,
+} from '../overlay/SlidingPanel.js';
 import { SlideScrollContext, useSlide } from '../overlay/useSlide.js';
 import { mapPopoverStyle } from '../styles/mappers/overlay.js';
 import { useComponentDefaults } from '../theme/SilkProvider.js';
@@ -146,10 +156,13 @@ function PopoverContent({
   );
 }
 
+type PopoverLayerProps = Omit<FloatingLayerProps, 'children' | 'onDismiss'>;
+
 /** A popover's surface in its layer, in one of its two motions. */
-interface PopoverSurfaceProps extends Omit<PopoverContentProps, 'size'> {
+interface PopoverSurfaceProps
+  extends Omit<PopoverContentProps, 'size' | 'slides' | keyof PopoverLayerProps> {
   readonly popover: PopoverContextValue;
-  readonly layer: Omit<FloatingLayerProps, 'children' | 'onDismiss'>;
+  readonly layer: PopoverLayerProps;
 }
 
 /** A popover that appears in its place, and goes at once. */
@@ -166,7 +179,12 @@ function StillPopover({ popover, layer, ...surface }: PopoverSurfaceProps): JSX.
 }
 
 /** A popover that slides up into its place, and out again as it closes ({@link useSlide}). */
-function SlidingPopover({ popover, layer, children, ...surface }: PopoverSurfaceProps): JSX.Element | null {
+function SlidingPopover({
+  popover,
+  layer,
+  children,
+  ...surface
+}: PopoverSurfaceProps): JSX.Element | null {
   const { space } = useTheme().theme.semantic;
   const { height } = useWindowDimensions();
   const slide = useSlide({ open: popover.open, onClose: popover.close, travel: height });
@@ -185,7 +203,10 @@ function SlidingPopover({ popover, layer, children, ...surface }: PopoverSurface
 export interface PopoverNamespace {
   readonly Root: typeof PopoverRoot;
   readonly Content: typeof PopoverContent;
-  /** For content that may not fit; in one that `slides`, it hands a pull-down at its top to the drag (one per popover). */
+  /**
+   * For content that may not fit; in one that `slides`, it hands a pull-down
+   * at its top to the drag (one per popover).
+   */
   readonly ScrollView: ComponentType<SlideScrollViewProps>;
 }
 

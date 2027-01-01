@@ -341,6 +341,31 @@ test("a centered dialog opened from a sheet scrolls on its own, not as the sheet
   expect(mocked.scrolls).toEqual([]);
 });
 
+test("a popover opened from a sheet scrolls on its own, not as the sheet's content", () => {
+  function PopoverInSheet() {
+    const anchor = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <Dialog.Content placement="bottom">
+        <View ref={anchor} />
+        <Popover.Root open onOpenChange={() => {}} anchor={anchor}>
+          <Popover.Content testID="inner">
+            <Popover.ScrollView />
+          </Popover.Content>
+        </Popover.Root>
+      </Dialog.Content>
+    );
+  }
+  render(
+    <SilkProvider theme={theme}>
+      <Dialog.Root open onOpenChange={() => {}}>
+        <PopoverInSheet />
+      </Dialog.Root>
+    </SilkProvider>,
+  );
+  expect(screen.getByTestId('inner')).toBeTruthy();
+  expect(mocked.scrolls).toEqual([]);
+});
+
 test("a sheet's overlayStyle lays out the panel, as the base dialog's does", () => {
   render(
     <SilkProvider theme={theme}>

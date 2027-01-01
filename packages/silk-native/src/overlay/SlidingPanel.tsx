@@ -87,8 +87,10 @@ function SlideScroll({
   ...props
 }: SlideScrollViewProps & { readonly link: SlideScrollLink }) {
   useScrollOffset(link.scrollRef, link.scrollY);
-  const [room, setRoom] = useState(0);
-  const [content, setContent] = useState(0);
+  // The web's: whether the content has nothing to scroll. Rounded apart, so part of a pixel over still fits.
+  const [viewHeight, setViewHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const fits = WEB && contentHeight <= viewHeight;
   return (
     <AnimatedScrollView
       ref={(node: ComponentRef<typeof RNScrollView> | null) => {
@@ -99,13 +101,13 @@ function SlideScroll({
       overScrollMode="never"
       bounces={false}
       {...props}
-      contentContainerStyle={[contentContainerStyle, WEB && content <= room && styles.fits]}
+      contentContainerStyle={[contentContainerStyle, fits && styles.fits]}
       onLayout={(event: LayoutChangeEvent) => {
-        setRoom(Math.ceil(event.nativeEvent.layout.height));
+        if (WEB) setViewHeight(Math.ceil(event.nativeEvent.layout.height));
         onLayout?.(event);
       }}
       onContentSizeChange={(width: number, height: number) => {
-        setContent(Math.floor(height));
+        if (WEB) setContentHeight(Math.floor(height));
         onContentSizeChange?.(width, height);
       }}
     />
@@ -113,6 +115,7 @@ function SlideScroll({
 }
 
 const styles = StyleSheet.create({
-  // The browser takes a vertical drag in a scroll view even with nothing to scroll; this leaves it to the panel.
+  // The browser takes a vertical drag in a scroll view even with nothing to scroll;
+  // this leaves it to the panel, as `panAlong` does outside one.
   fits: { touchAction: 'pan-x' } as ViewStyle,
 });
