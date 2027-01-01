@@ -194,8 +194,8 @@ function SlidingPopover({
       <SlidingPanel
         {...surface}
         slide={slide}
-        // On its way out it is closed: nothing in it can be pressed, or pointed at.
-        {...(popover.open ? {} : { pointerEvents: 'none' as const })}
+        // On its way out it is closed: a finger can still catch it, but nothing in it can be pressed.
+        pointerEvents={popover.open ? surface.pointerEvents : 'box-only'}
       >
         {/* The handle's room, not padding, which a caller's own would replace. */}
         <View style={{ height: space[4] }} />
