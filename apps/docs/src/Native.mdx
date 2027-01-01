@@ -154,6 +154,11 @@ in a `Listbox` inside it; focus inside it goes back to the anchor. On the web,
 a `Popover` or `Tooltip` inside a `Dialog` opens over it, inside its focus trap,
 and Escape closes it without closing the dialog.
 
+`Popover.Content slides` gives it a bottom sheet's motion without moving it from
+its anchor, for a phone: it slides up into its place, drags down to close, and
+slides out. Wrap its content in `Popover.ScrollView`, which hands a pull-down at
+its top to the drag.
+
 `Tooltip` has web's parts; `Tooltip.Provider` is optional. Its `Trigger` is a box around the
 control, so a disabled control (which takes no press) still opens it on a tap:
 

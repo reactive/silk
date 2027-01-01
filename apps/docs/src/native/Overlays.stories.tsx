@@ -83,6 +83,32 @@ function PopoverListboxDemo(): JSX.Element {
 /** A Popover holding a Listbox: arrows move, Space or Enter picks, a pick closes it. */
 export const PopoverWithListbox: Story = { render: () => <PopoverListboxDemo /> };
 
+function SlidingPopoverDemo(): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<ComponentRef<typeof View>>(null);
+  return (
+    <>
+      <Button ref={anchor} variant="soft" onPress={() => setOpen((was) => !was)}>
+        Filters
+      </Button>
+      <Popover.Root open={open} onOpenChange={setOpen} anchor={anchor}>
+        <Popover.Content slides align="start" aria-label="Filters">
+          <Popover.ScrollView>
+            <Stack gap="3">
+              <Text role="heading">Filters</Text>
+              <Text tone="secondary">Drag it down, or press outside it, to close it.</Text>
+              <Switch accessibilityLabel="Unread only" />
+            </Stack>
+          </Popover.ScrollView>
+        </Popover.Content>
+      </Popover.Root>
+    </>
+  );
+}
+
+/** A Popover with a bottom sheet's motion: it slides up to its button, and drags down to close. */
+export const SlidingPopover: Story = { render: () => <SlidingPopoverDemo /> };
+
 function TooltipDemo(): JSX.Element {
   return (
     <Inline gap="3" align="center">

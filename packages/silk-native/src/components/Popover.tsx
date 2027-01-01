@@ -1,6 +1,7 @@
 import { popoverRecipe, type PopoverVariantProps } from '@reactive/silk-core';
 import {
   type ComponentRef,
+  type ComponentType,
   createContext,
   type JSX,
   type ReactNode,
@@ -10,11 +11,13 @@ import {
   useContext,
   useMemo,
 } from 'react';
-import { type StyleProp, View, type ViewProps, type ViewStyle } from 'react-native';
+import { type StyleProp, useWindowDimensions, View, type ViewProps, type ViewStyle } from 'react-native';
 // The platform's layer: `layer.modal` on native, `layer.dom` on the web (package.json `imports`).
 import { CatchingLayer } from '#floating-layer';
-import type { OpenAutoFocusEvent } from '../overlay/layer.js';
+import type { FloatingLayerProps, OpenAutoFocusEvent } from '../overlay/layer.js';
 import type { FloatingAlign, FloatingSide } from '../overlay/place.js';
+import { SlideScrollView, type SlideScrollViewProps, SlidingPanel } from '../overlay/SlidingPanel.js';
+import { SlideScrollContext, useSlide } from '../overlay/useSlide.js';
 import { mapPopoverStyle } from '../styles/mappers/overlay.js';
 import { useComponentDefaults } from '../theme/SilkProvider.js';
 import { useTheme } from '../theme/ThemeProvider.js';
@@ -81,6 +84,13 @@ export interface PopoverContentProps
   /** The least space it keeps from the window's edges. @default 8 */
   readonly collisionPadding?: number;
   /**
+   * It slides up from below the window into its place and drags down to
+   * close, as a bottom sheet does, with a handle at its top: for a phone.
+   * `Popover.ScrollView` hands a pull-down at its content's top to the drag.
+   * @default false
+   */
+  readonly slides?: boolean;
+  /**
    * Web: called as it opens, before focus moves to its first Tab stop that
    * isn't a link (in a `Listbox`, the chosen item), or to the surface when it
    * has none, as Radix's `Popover` does. Not called when something inside
@@ -98,7 +108,7 @@ export interface PopoverContentProps
  * On native it is a transparent Modal. Its pointer props (`onPointerEnter`,
  * `onPointerLeave`) reach the surface, for menus that open on hover. It
  * shrinks to the room beside the anchor; wrap long content (a long
- * `Listbox`) in a ScrollView so it scrolls there.
+ * `Listbox`) in a `Popover.ScrollView` so it scrolls there.
  */
 function PopoverContent({
   size,
@@ -107,32 +117,67 @@ function PopoverContent({
   sideOffset = 4,
   collisionPadding = 8,
   onOpenAutoFocus,
+  slides = false,
   style,
-  children,
-  ref,
   ...rest
 }: PopoverContentProps): JSX.Element | null {
   const popover = useContext(PopoverContext);
   if (!popover) throw new Error('Popover.Content must be used within Popover.Root');
   const { theme } = useTheme();
   const defaults = useComponentDefaults('Popover');
-  if (!popover.open) return null;
   const surface = mapPopoverStyle(theme, {
     size: size ?? defaults.size ?? popoverRecipe.defaults.size,
   });
+  const Surface = slides ? SlidingPopover : StillPopover;
   return (
-    <CatchingLayer
-      anchor={popover.anchor}
-      onDismiss={popover.close}
-      side={side}
-      align={align}
-      sideOffset={sideOffset}
-      collisionPadding={collisionPadding}
-      onOpenAutoFocus={onOpenAutoFocus}
-    >
-      <View ref={ref} {...rest} style={[surface, style]}>
+    <Surface
+      {...rest}
+      popover={popover}
+      layer={{
+        anchor: popover.anchor,
+        side,
+        align,
+        sideOffset,
+        collisionPadding,
+        onOpenAutoFocus,
+      }}
+      style={[surface, style]}
+    />
+  );
+}
+
+/** A popover's surface in its layer, in one of its two motions. */
+interface PopoverSurfaceProps extends Omit<PopoverContentProps, 'size'> {
+  readonly popover: PopoverContextValue;
+  readonly layer: Omit<FloatingLayerProps, 'children' | 'onDismiss'>;
+}
+
+/** A popover that appears in its place, and goes at once. */
+function StillPopover({ popover, layer, ...surface }: PopoverSurfaceProps): JSX.Element | null {
+  if (!popover.open) return null;
+  return (
+    <CatchingLayer {...layer} onDismiss={popover.close}>
+      {/* Opened from a sliding panel, it scrolls on its own, not as that panel's content. */}
+      <SlideScrollContext value={null}>
+        <View {...surface} />
+      </SlideScrollContext>
+    </CatchingLayer>
+  );
+}
+
+/** A popover that slides up into its place, and out again as it closes ({@link useSlide}). */
+function SlidingPopover({ popover, layer, children, ...surface }: PopoverSurfaceProps): JSX.Element | null {
+  const { space } = useTheme().theme.semantic;
+  const { height } = useWindowDimensions();
+  const slide = useSlide({ open: popover.open, onClose: popover.close, travel: height });
+  if (!slide.presented) return null;
+  return (
+    <CatchingLayer {...layer} onDismiss={slide.requestClose}>
+      <SlidingPanel {...surface} slide={slide}>
+        {/* The handle's room, not padding, which a caller's own would replace. */}
+        <View style={{ height: space[4] }} />
         {children}
-      </View>
+      </SlidingPanel>
     </CatchingLayer>
   );
 }
@@ -140,9 +185,12 @@ function PopoverContent({
 export interface PopoverNamespace {
   readonly Root: typeof PopoverRoot;
   readonly Content: typeof PopoverContent;
+  /** For content that may not fit; in one that `slides`, it hands a pull-down at its top to the drag (one per popover). */
+  readonly ScrollView: ComponentType<SlideScrollViewProps>;
 }
 
 export const Popover: PopoverNamespace = {
   Root: PopoverRoot,
   Content: PopoverContent,
+  ScrollView: SlideScrollView,
 };
