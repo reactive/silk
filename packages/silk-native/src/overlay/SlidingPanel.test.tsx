@@ -20,6 +20,8 @@ const mocked = rs.hoisted(() => ({
   speeds: [] as number[],
   /** Whether a spring lands at once; off, it is still running. */
   finish: true,
+  /** The transform an animated view was first drawn with, last mounted. */
+  entered: undefined as unknown,
   /** The nodes handed to a sheet's scroll ref. */
   scrolls: [] as unknown[],
   /** The props of the sliding panel's scroll view, last drawn. */
@@ -98,6 +100,7 @@ const WINDOW_HEIGHT = 1000;
 /** jsdom lays nothing out, so an animated view reports a sheet's height once. */
 function LaidOutView({ onLayout, ...props }: ComponentProps<typeof View>) {
   useLayoutEffect(() => {
+    mocked.entered = StyleSheet.flatten(props.style)?.transform;
     onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 600 } } } as never);
   }, []);
   return <View {...props} />;
@@ -416,14 +419,49 @@ test('on the web, an Escape that something in the sheet took (prevented) leaves 
   expect(asks()).toBe('1');
 });
 
-/** A popover that slides, unless `slides` is off; `shown` closes and opens it, and so does its own asking. */
+test('a sheet on its way out asks to close no more', () => {
+  render(<Harness />);
+  mocked.finish = false;
+  const escape = () =>
+    act(() => {
+      for (const type of ['keydown', 'keyup']) {
+        document.body.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', bubbles: true }));
+      }
+    });
+  escape();
+  escape();
+  expect(screen.getByTestId('sheet')).toBeTruthy();
+  expect(asks()).toBe('1');
+});
+
+test('a sheet opened again starts below the window, not where it went out', () => {
+  const sheet = (open: boolean) => (
+    <SilkProvider theme={theme}>
+      <Dialog.Root open={open} onOpenChange={() => {}}>
+        <Dialog.Content placement="bottom" testID="sheet">
+          <Dialog.Title>Settings</Dialog.Title>
+        </Dialog.Content>
+      </Dialog.Root>
+    </SilkProvider>
+  );
+  const { rerender } = render(sheet(true));
+  rerender(sheet(false));
+  expect(mocked.springs.at(-1)).toBe(600);
+  expect(screen.queryByTestId('sheet')).toBeNull();
+  rerender(sheet(true));
+  expect(mocked.entered).toEqual([{ translateY: WINDOW_HEIGHT }]);
+});
+
+/** A popover that slides, unless `slides` is off; `shown` closes and opens it, and so does its own asking, unless `onOpenChange` takes it. */
 function SlidingHarness({
   slides = true,
   shown = true,
+  onOpenChange,
   onOpenAutoFocus,
 }: {
   readonly slides?: boolean;
   readonly shown?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
   readonly onOpenAutoFocus?: () => void;
 }) {
   const anchor = useRef<ComponentRef<typeof View>>(null);
@@ -431,7 +469,11 @@ function SlidingHarness({
   return (
     <SilkProvider theme={theme}>
       <View ref={anchor} testID="anchor" tabIndex={-1} />
-      <Popover.Root open={shown && !asked} onOpenChange={() => setAsked(true)} anchor={anchor}>
+      <Popover.Root
+        open={shown && !asked}
+        onOpenChange={onOpenChange ?? (() => setAsked(true))}
+        anchor={anchor}
+      >
         <Popover.Content slides={slides} testID="popover" onOpenAutoFocus={onOpenAutoFocus}>
           <Popover.ScrollView testID="scroll" />
           <View role="button" tabIndex={0} testID="control" />
@@ -484,35 +526,24 @@ test('closed by its owner, a popover that slides shows until it is out, and can 
 
 test('a popover that slides asks once to close as its anchor scrolls away, and opens again beside where that is now', () => {
   const onOpenChange = rs.fn();
-  function Controlled({ open }: { readonly open: boolean }) {
-    const anchor = useRef<ComponentRef<typeof View>>(null);
-    return (
-      <SilkProvider theme={theme}>
-        <View ref={anchor} testID="anchor" />
-        <Popover.Root open={open} onOpenChange={onOpenChange} anchor={anchor}>
-          <Popover.Content slides side="bottom" testID="popover" />
-        </Popover.Root>
-      </SilkProvider>
-    );
-  }
-  const { rerender } = render(<Controlled open={false} />);
+  const { rerender } = render(<SlidingHarness shown={false} onOpenChange={onOpenChange} />);
   const anchorAt = (y: number) => {
     screen.getByTestId('anchor').getBoundingClientRect = () => new DOMRect(0, y, 80, 20);
   };
   const top = () => parseFloat(screen.getByTestId('popover').parentElement!.style.top);
   const scroll = () => act(() => void document.dispatchEvent(new Event('scroll')));
   anchorAt(100);
-  rerender(<Controlled open />);
+  rerender(<SlidingHarness onOpenChange={onOpenChange} />);
   const first = top();
   mocked.finish = false;
   anchorAt(160);
   scroll();
   expect(onOpenChange).toHaveBeenCalledTimes(1);
-  rerender(<Controlled open={false} />);
+  rerender(<SlidingHarness shown={false} onOpenChange={onOpenChange} />);
   scroll();
   expect(onOpenChange).toHaveBeenCalledTimes(1);
   expect(top()).toBe(first);
-  rerender(<Controlled open />);
+  rerender(<SlidingHarness onOpenChange={onOpenChange} />);
   expect(top()).toBe(first + 60);
   scroll();
   expect(onOpenChange).toHaveBeenCalledTimes(1);
