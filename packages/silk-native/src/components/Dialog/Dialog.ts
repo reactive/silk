@@ -9,21 +9,23 @@
  */
 import type { ComponentType } from 'react';
 import { BaseDialog, type BaseDialogNamespace } from './BaseDialog.js';
-import { SheetContent, SheetScrollView, type SheetScrollViewProps } from './Sheet.js';
+import { SlideScrollView, type SlideScrollViewProps } from '../../overlay/SlidingPanel.js';
+import { SheetContent } from './Sheet.js';
 
 /**
  * The dialog's parts, and `ScrollView` for a sheet's content (one per sheet),
  * which hands a pull-down at its top to the sheet.
  */
 export interface DialogNamespace extends BaseDialogNamespace {
-  readonly ScrollView: ComponentType<SheetScrollViewProps>;
+  readonly ScrollView: ComponentType<SlideScrollViewProps>;
 }
 
 export const Dialog: DialogNamespace = {
   ...BaseDialog,
   Content: SheetContent,
-  ScrollView: SheetScrollView,
+  ScrollView: SlideScrollView,
 };
 
 export type { DialogContentProps, DialogRootProps, DialogTitleProps } from './BaseDialog.js';
-export type { SheetScrollViewProps } from './Sheet.js';
+/** The public name of `Dialog.ScrollView`'s and `Popover.ScrollView`'s props. */
+export type { SlideScrollViewProps as SheetScrollViewProps } from '../../overlay/SlidingPanel.js';

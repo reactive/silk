@@ -1,7 +1,7 @@
 import { expect, test } from '@rstest/core';
-import { dragStep, pressIn, releaseCloses } from './sheetPhysics.js';
+import { dragStep, pressIn, releaseCloses } from './slidePhysics.js';
 
-test('a sheet let go of closes when flicked down or thrown past half its height', () => {
+test('a panel let go of closes when flicked down or thrown past half its height', () => {
   const height = 500;
   expect(releaseCloses(20, 1200, height, 0)).toBe(true);
   expect(releaseCloses(300, -600, height, 0)).toBe(false);
@@ -13,12 +13,12 @@ test('a sheet let go of closes when flicked down or thrown past half its height'
   expect(releaseCloses(400, 0, height, 200)).toBe(true);
 });
 
-test('a drag moves the sheet, or scrolls its content, and hands off between them', () => {
-  // From the head, with the content scrolled: the sheet moves.
+test('a drag moves the panel, or scrolls its content, and hands off between them', () => {
+  // From the head, with the content scrolled: the panel moves.
   expect(dragStep(0, 10, false, 40)).toEqual({ offset: 10, pinScroll: false });
   // Inside the scrolled content: the content scrolls.
   expect(dragStep(0, 10, true, 40)).toEqual({ offset: 0, pinScroll: false });
-  // Inside the content at its top: the sheet moves, and the content holds still.
+  // Inside the content at its top: the panel moves, and the content holds still.
   expect(dragStep(0, 10, true, 0)).toEqual({ offset: 10, pinScroll: true });
   // Pushed back up past its rest: it stops there.
   expect(dragStep(6, -10, true, 0)).toEqual({ offset: 0, pinScroll: true });

@@ -54,7 +54,7 @@ import {
   mapTextStyle,
   mapTextareaStyle,
 } from './mapStyles.js';
-import { mapSheetHandleStyle } from './mappers/overlay.js';
+import { mapSlideHandleStyle } from './mappers/overlay.js';
 
 const theme = createTheme({ colorScheme: 'light' });
 
@@ -352,7 +352,7 @@ test('conformance: every Dialog size and placement maps; a sheet meets the botto
 });
 
 test('conformance: a sheet handle is centered over the panel top, in the neutral border tone', () => {
-  const handle = mapSheetHandleStyle(theme);
+  const handle = mapSlideHandleStyle(theme);
   expect(handle).toMatchObject({
     position: 'absolute',
     top: theme.semantic.space[2],

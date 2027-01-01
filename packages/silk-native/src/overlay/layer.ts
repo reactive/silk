@@ -25,6 +25,13 @@ export interface FloatingLayerProps extends PlaceOptions {
   readonly anchorBox?: Box | undefined;
   /** A press outside it and its anchor, Escape or the back button, scrolling that moves the anchor, a resized window. */
   readonly onDismiss: () => void;
+  /**
+   * Web: it has closed but still shows, on its way out. It hands focus back
+   * as this turns on rather than as it unmounts, asks to close no more, and
+   * takes no press but on its surface, if that takes its own. Turned off
+   * again, it opens anew (placed again, and `onOpenAutoFocus`).
+   */
+  readonly leaving?: boolean | undefined;
   readonly children: ReactNode;
   /**
    * Web: called as it opens, before Radix's FocusScope moves focus to its

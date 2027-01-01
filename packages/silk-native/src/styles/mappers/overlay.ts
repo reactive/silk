@@ -30,8 +30,8 @@ const DIALOG_WIDTH = { sm: 360, md: 480, lg: 640 } as const;
 /** Widest a popover grows at each size (web parity). */
 const POPOVER_WIDTH = { sm: 220, md: 320, lg: 420 } as const;
 
-/** A sheet's drag handle: Material's 32 by 4. */
-const SHEET_HANDLE = { width: 32, height: 4 } as const;
+/** A sliding panel's drag handle: Material's 32 by 4. */
+const SLIDE_HANDLE = { width: 32, height: 4 } as const;
 
 /**
  * Dialog: the veil filling the screen behind it, and its panel, centered or
@@ -72,17 +72,17 @@ export function mapDialogStyle(
 }
 
 /**
- * @internal A dragging sheet's handle, centered over the panel's top padding
- * (the dragging sheet only, so a centered `Dialog` doesn't carry it).
+ * @internal The handle of a panel that slides and drags (`SlidingPanel`),
+ * centered over the room the panel's owner leaves at its top.
  */
-export function mapSheetHandleStyle(theme: Theme): RnViewStyle {
+export function mapSlideHandleStyle(theme: Theme): RnViewStyle {
   const { color, radius, space } = theme.semantic;
   return {
-    ...SHEET_HANDLE,
+    ...SLIDE_HANDLE,
     position: 'absolute',
     top: space[2],
     left: '50%',
-    marginLeft: -SHEET_HANDLE.width / 2,
+    marginLeft: -SLIDE_HANDLE.width / 2,
     borderRadius: radius.full,
     backgroundColor: color.tones.neutral.border,
   };

@@ -35,7 +35,8 @@ import { type FloatingSide, type Placement, placeFloating, placedStyle } from '.
  * closing on scrolling that moves the anchor and on resizing the window,
  * scrolling the item that gets focus on open into view, and handing focus
  * back to the anchor (not to what held focus before; to the control inside
- * the anchor focus came from, if any) as it closes holding it.
+ * the anchor focus came from, if any) as it closes holding it (`leaving`, or
+ * unmounted).
  */
 export function FloatingLayer({
   anchor,
@@ -46,6 +47,7 @@ export function FloatingLayer({
   sideOffset,
   collisionPadding,
   onOpenAutoFocus,
+  leaving = false,
 }: FloatingLayerProps): JSX.Element | null {
   const layer = useRef<HTMLDivElement>(null);
   const host = useContext(FloatingHostContext);
@@ -54,6 +56,9 @@ export function FloatingLayer({
   // The effects below depend on it, and on `host`, to run once the layer exists.
   const client = useSyncExternalStore(subscribeNever, onClient, onServer);
   const anchorElement = () => (anchor.current ? element(anchor.current) : null);
+  /** Whether `target` is in the anchor, whose own press toggles the layer. */
+  const onAnchor = (target: EventTarget | null) =>
+    target instanceof Node && Boolean(anchorElement()?.contains(target));
   // The latest, so the page listeners below stay put while it is open.
   const dismiss = useRef(onDismiss);
   useLayoutEffect(() => {
@@ -62,7 +67,9 @@ export function FloatingLayer({
 
   // Placed beside the anchor, and again as its size changes (content
   // loading in), on the side it took first so a smaller height can't flip it.
+  // Leaving, it keeps the place it had; opened again, it is placed anew.
   useLayoutEffect(() => {
+    if (leaving) return;
     const self = layer.current;
     if (!self) return;
     return withAnchor(anchor, (view) => {
@@ -86,33 +93,57 @@ export function FloatingLayer({
       observer.observe(self);
       return () => observer.disconnect();
     });
-  }, [client, host, anchor, side, align, sideOffset, collisionPadding]);
+  }, [client, host, anchor, side, align, sideOffset, collisionPadding, leaving]);
 
+  // A control inside the anchor that focus came in from (a tooltip's
+  // trigger is a box around one), which takes it back before the anchor.
+  const focusOrigin = useRef<HTMLElement>(undefined);
+  // What in it had focus last, for one that opens again on its way out.
+  const lastFocused = useRef<HTMLElement>(undefined);
+  const handBackFocus = (self: HTMLElement | null) => {
+    if (!self?.contains(document.activeElement)) return;
+    const origin = focusOrigin.current;
+    const anchorNode = anchorElement();
+    (origin && anchorNode?.contains(origin) ? origin : anchorNode)?.focus();
+  };
   useLayoutEffect(() => {
     const self = layer.current;
-    // A control inside the anchor that focus came in from (a tooltip's
-    // trigger is a box around one), which takes it back before the anchor.
-    let focusOrigin: HTMLElement | undefined;
-    const onFocusIn = ({ relatedTarget }: FocusEvent) => {
-      const anchorNode = anchorElement();
-      if (relatedTarget instanceof HTMLElement && anchorNode?.contains(relatedTarget)) {
-        focusOrigin = relatedTarget;
+    const onFocusIn = ({ target, relatedTarget }: FocusEvent) => {
+      if (target instanceof HTMLElement) lastFocused.current = target;
+      if (relatedTarget instanceof HTMLElement && onAnchor(relatedTarget)) {
+        focusOrigin.current = relatedTarget;
       }
     };
     self?.addEventListener('focusin', onFocusIn);
     return () => {
       self?.removeEventListener('focusin', onFocusIn);
       // Runs as it closes, before it leaves the page, so focus inside it is still there to see.
-      if (self?.contains(document.activeElement)) {
-        const anchorNode = anchorElement();
-        (focusOrigin && anchorNode?.contains(focusOrigin) ? focusOrigin : anchorNode)?.focus();
-      }
+      handBackFocus(self);
     };
   }, [client, host, anchor]);
 
+  const wasLeaving = useRef(leaving);
+  useLayoutEffect(() => {
+    if (leaving === wasLeaving.current) return;
+    wasLeaving.current = leaving;
+    if (leaving) {
+      handBackFocus(layer.current);
+      return;
+    }
+    // Opened again on its way out, its content is as it was left, so focus goes
+    // back to where it last was there. FocusScope moves it only as it mounts.
+    const event = new Event('open', { cancelable: true });
+    onOpenAutoFocus?.(event);
+    if (event.defaultPrevented) return;
+    const last = lastFocused.current;
+    (last?.isConnected ? last : layer.current)?.focus();
+  }, [leaving]);
+
   useEffect(
-    () =>
-      withAnchor(anchor, (view) => {
+    () => {
+      // Closed already: nothing is left to dismiss.
+      if (leaving) return;
+      return withAnchor(anchor, (view) => {
         const from = element(view);
         // Scrolling that moves the anchor would leave the layer behind; a list
         // elsewhere (or inside the layer) scrolling itself, or the page scrolling
@@ -134,8 +165,9 @@ export function FloatingLayer({
           document.removeEventListener('scroll', onScroll, true);
           window.removeEventListener('resize', onResize);
         };
-      }),
-    [anchor],
+      });
+    },
+    [anchor, leaving],
   );
 
   const revealFocus = () => {
@@ -145,10 +177,6 @@ export function FloatingLayer({
       focused?.scrollIntoView?.({ block: 'nearest' });
     }
   };
-
-  /** Whether `target` is in the anchor, whose own press toggles the layer. */
-  const onAnchor = (target: EventTarget | null) =>
-    target instanceof Node && Boolean(anchorElement()?.contains(target));
 
   // Inside a dialog whose host hasn't mounted yet, it waits rather than open
   // at the end of the page and move (which would rebuild it).
@@ -173,9 +201,16 @@ export function FloatingLayer({
         onFocusOutside={(event) => {
           if (onAnchor(event.target)) event.preventDefault();
         }}
-        onDismiss={onDismiss}
+        // Closed already, it leaves the next Escape to the page.
+        onDismiss={leaving ? undefined : onDismiss}
         {...PRESSES_STAY_INSIDE}
-        style={{ ...styles.layer, ...(place ? placedStyle(place) : styles.unplaced) }}
+        // Caught on its way out, it leaves focus where it handed it.
+        onMouseDown={leaving ? (event) => event.preventDefault() : undefined}
+        style={{
+          ...styles.layer,
+          ...(place ? placedStyle(place) : styles.unplaced),
+          ...(leaving && styles.leaving),
+        }}
       >
         {children}
       </DismissableLayer>
@@ -216,4 +251,6 @@ const styles = {
   },
   // Measured where it can grow to its full height, unseen but focusable, then placed.
   unplaced: { left: 0, top: 0, opacity: 0, pointerEvents: 'none' },
+  // A press where its surface was is the page's; the surface takes its own as it moves away.
+  leaving: { pointerEvents: 'none' },
 } satisfies Record<string, CSSProperties>;

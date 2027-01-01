@@ -1,12 +1,12 @@
 import { createTheme } from '@reactive/silk-core';
 import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
-import { act, render, screen } from '@testing-library/react';
-import { type ComponentProps, use, useLayoutEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { type ComponentProps, type ComponentRef, use, useLayoutEffect, useRef, useState } from 'react';
+import { Dimensions, ScrollView, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import type { MeasuredDimensions } from 'react-native-reanimated';
-import { setPrefersReducedMotion } from '../../../../../test/rstest-setup';
-import { FloatingHostContext } from '../../overlay/layer.js';
-import { SilkProvider } from '../../theme/SilkProvider.js';
+import { setPrefersReducedMotion } from '../../../../test/rstest-setup';
+import { FloatingHostContext } from './layer.js';
+import { SilkProvider } from '../theme/SilkProvider.js';
 
 /**
  * jsdom loads neither library's native module, so they're stood in for: the
@@ -20,8 +20,12 @@ const mocked = rs.hoisted(() => ({
   speeds: [] as number[],
   /** Whether a spring lands at once; off, it is still running. */
   finish: true,
+  /** The transform an animated view was first drawn with, last mounted. */
+  entered: undefined as unknown,
   /** The nodes handed to a sheet's scroll ref. */
   scrolls: [] as unknown[],
+  /** The props of the sliding panel's scroll view, last drawn. */
+  scrollProps: undefined as ScrollViewProps | undefined,
   /** The sheet's scroll view's box on the page, as `measure` reports it. */
   box: null as Pick<MeasuredDimensions, 'pageX' | 'pageY' | 'width' | 'height'> | null,
   /** Where a spring is when it doesn't finish (default: its target), as if caught on the way. */
@@ -34,7 +38,10 @@ const mocked = rs.hoisted(() => ({
 rs.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: unknown }) => children,
   GestureHandlerRootView: View,
-  ScrollView,
+  ScrollView: (props: ScrollViewProps) => {
+    mocked.scrollProps = props;
+    return <ScrollView {...props} />;
+  },
   usePanGesture: (config: NonNullable<typeof mocked.pan>) => {
     mocked.pan = config;
     return config;
@@ -87,15 +94,20 @@ rs.mock('react-native-worklets', () => ({
   scheduleOnRN: (run: (...args: unknown[]) => void, ...args: unknown[]) => run(...args),
 }));
 
+/** The window's height, which jsdom has none of. */
+const WINDOW_HEIGHT = 1000;
+
 /** jsdom lays nothing out, so an animated view reports a sheet's height once. */
 function LaidOutView({ onLayout, ...props }: ComponentProps<typeof View>) {
   useLayoutEffect(() => {
+    mocked.entered = StyleSheet.flatten(props.style)?.transform;
     onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 600 } } } as never);
   }, []);
   return <View {...props} />;
 }
 
-const { Dialog } = await import('./Dialog.js');
+const { Dialog } = await import('../components/Dialog/Dialog.js');
+const { Popover } = await import('../components/Popover.js');
 
 const theme = createTheme({ colorScheme: 'dark' });
 
@@ -150,6 +162,12 @@ let now = 0;
 beforeEach(() => {
   // react-native-web's Modal shows its content once an entrance animation ends, which jsdom never runs.
   setPrefersReducedMotion(true);
+  rs.spyOn(Dimensions, 'get').mockReturnValue({
+    width: 400,
+    height: WINDOW_HEIGHT,
+    scale: 1,
+    fontScale: 1,
+  });
   mocked.springs.length = 0;
   mocked.speeds.length = 0;
   mocked.scrolls.length = 0;
@@ -326,6 +344,31 @@ test("a centered dialog opened from a sheet scrolls on its own, not as the sheet
   expect(mocked.scrolls).toEqual([]);
 });
 
+test("a popover opened from a sheet scrolls on its own, not as the sheet's content", () => {
+  function PopoverInSheet() {
+    const anchor = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <Dialog.Content placement="bottom">
+        <View ref={anchor} />
+        <Popover.Root open onOpenChange={() => {}} anchor={anchor}>
+          <Popover.Content testID="inner">
+            <Popover.ScrollView />
+          </Popover.Content>
+        </Popover.Root>
+      </Dialog.Content>
+    );
+  }
+  render(
+    <SilkProvider theme={theme}>
+      <Dialog.Root open onOpenChange={() => {}}>
+        <PopoverInSheet />
+      </Dialog.Root>
+    </SilkProvider>,
+  );
+  expect(screen.getByTestId('inner')).toBeTruthy();
+  expect(mocked.scrolls).toEqual([]);
+});
+
 test("a sheet's overlayStyle lays out the panel, as the base dialog's does", () => {
   render(
     <SilkProvider theme={theme}>
@@ -374,4 +417,194 @@ test('on the web, an Escape that something in the sheet took (prevented) leaves 
   key('keydown');
   key('keyup');
   expect(asks()).toBe('1');
+});
+
+test('a sheet on its way out asks to close no more', () => {
+  render(<Harness />);
+  mocked.finish = false;
+  const escape = () =>
+    act(() => {
+      for (const type of ['keydown', 'keyup']) {
+        document.body.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', bubbles: true }));
+      }
+    });
+  escape();
+  escape();
+  expect(screen.getByTestId('sheet')).toBeTruthy();
+  expect(asks()).toBe('1');
+});
+
+test('a sheet opened again starts below the window, not where it went out', () => {
+  const sheet = (open: boolean) => (
+    <SilkProvider theme={theme}>
+      <Dialog.Root open={open} onOpenChange={() => {}}>
+        <Dialog.Content placement="bottom" testID="sheet">
+          <Dialog.Title>Settings</Dialog.Title>
+        </Dialog.Content>
+      </Dialog.Root>
+    </SilkProvider>
+  );
+  const { rerender } = render(sheet(true));
+  rerender(sheet(false));
+  expect(mocked.springs.at(-1)).toBe(600);
+  expect(screen.queryByTestId('sheet')).toBeNull();
+  rerender(sheet(true));
+  expect(mocked.entered).toEqual([{ translateY: WINDOW_HEIGHT }]);
+});
+
+/** A popover that slides, unless `slides` is off; `shown` closes and opens it, and so does its own asking, unless `onOpenChange` takes it. */
+function SlidingHarness({
+  slides = true,
+  shown = true,
+  onOpenChange,
+  onOpenAutoFocus,
+}: {
+  readonly slides?: boolean;
+  readonly shown?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+  readonly onOpenAutoFocus?: () => void;
+}) {
+  const anchor = useRef<ComponentRef<typeof View>>(null);
+  const [asked, setAsked] = useState(false);
+  return (
+    <SilkProvider theme={theme}>
+      <View ref={anchor} testID="anchor" tabIndex={-1} />
+      <Popover.Root
+        open={shown && !asked}
+        onOpenChange={onOpenChange ?? (() => setAsked(true))}
+        anchor={anchor}
+      >
+        <Popover.Content slides={slides} testID="popover" onOpenAutoFocus={onOpenAutoFocus}>
+          <Popover.ScrollView testID="scroll" />
+          <View role="button" tabIndex={0} testID="control" />
+        </Popover.Content>
+      </Popover.Root>
+    </SilkProvider>
+  );
+}
+
+test('a popover that slides opens as a sheet does, and a fling sends it out past the window', () => {
+  render(<SlidingHarness />);
+  expect(mocked.springs).toEqual([0]);
+  fling(40, 100);
+  expect(mocked.springs.at(-1)).toBe(0);
+  expect(screen.getByTestId('popover')).toBeTruthy();
+  fling(200, 1500);
+  expect(mocked.springs.at(-1)).toBe(WINDOW_HEIGHT);
+  expect(screen.queryByTestId('popover')).toBeNull();
+});
+
+test('a popover that slides closes once thrown past half its own height, however far its way out', () => {
+  render(<SlidingHarness />);
+  fling(310, 0);
+  expect(screen.queryByTestId('popover')).toBeNull();
+});
+
+test('closed by its owner, a popover that slides shows until it is out, and can open again on the way', () => {
+  const { rerender } = render(<SlidingHarness />);
+  mocked.finish = false;
+  // What a press on the panel, and on what it holds, reaches.
+  const pressed = () => {
+    const panel = screen.getByTestId('popover');
+    return [panel, panel.lastElementChild!].map(
+      (element) => getComputedStyle(element).pointerEvents !== 'none',
+    );
+  };
+  expect(pressed()).toEqual([true, true]);
+  rerender(<SlidingHarness shown={false} />);
+  expect(mocked.springs.at(-1)).toBe(WINDOW_HEIGHT);
+  expect(pressed()).toEqual([true, false]);
+  expect(screen.getByTestId('popover').getAttribute('aria-hidden')).toBe('true');
+  // Where it was takes no press from the page.
+  expect(screen.getByTestId('popover').parentElement!.style.pointerEvents).toBe('none');
+  // Nor does catching it take focus (`fireEvent` is false for a press whose default is prevented).
+  expect(fireEvent.mouseDown(screen.getByTestId('popover'))).toBe(false);
+  rerender(<SlidingHarness />);
+  expect(mocked.springs.at(-1)).toBe(0);
+  expect(pressed()).toEqual([true, true]);
+  expect(fireEvent.mouseDown(screen.getByTestId('popover'))).toBe(true);
+  expect(screen.getByTestId('popover').hasAttribute('aria-hidden')).toBe(false);
+  expect(screen.getByTestId('popover').parentElement!.style.pointerEvents).toBe('');
+});
+
+test('a popover that slides asks once to close as its anchor scrolls away, and opens again beside where that is now', () => {
+  const onOpenChange = rs.fn();
+  const { rerender } = render(<SlidingHarness shown={false} onOpenChange={onOpenChange} />);
+  const anchorAt = (y: number) => {
+    screen.getByTestId('anchor').getBoundingClientRect = () => new DOMRect(0, y, 80, 20);
+  };
+  const top = () => parseFloat(screen.getByTestId('popover').parentElement!.style.top);
+  const scroll = () => act(() => void document.dispatchEvent(new Event('scroll')));
+  anchorAt(100);
+  rerender(<SlidingHarness onOpenChange={onOpenChange} />);
+  const first = top();
+  mocked.finish = false;
+  anchorAt(160);
+  scroll();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
+  rerender(<SlidingHarness shown={false} onOpenChange={onOpenChange} />);
+  scroll();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
+  expect(top()).toBe(first);
+  rerender(<SlidingHarness onOpenChange={onOpenChange} />);
+  expect(top()).toBe(first + 60);
+  scroll();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
+});
+
+test('a popover that slides gives focus back as it closes, not once it is out, and takes it as it opens again', () => {
+  const onOpenAutoFocus = rs.fn();
+  const { rerender } = render(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} />);
+  const control = screen.getByTestId('control');
+  control.focus();
+  onOpenAutoFocus.mockClear();
+  mocked.finish = false;
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} shown={false} />);
+  expect(document.activeElement).toBe(screen.getByTestId('anchor'));
+  expect(control.closest('[inert]')).not.toBeNull();
+  // An Escape now is the page's: the popover doesn't take (prevent) it.
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  act(() => void document.activeElement!.dispatchEvent(escape));
+  expect(escape.defaultPrevented).toBe(false);
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} />);
+  expect(control.closest('[inert]')).toBeNull();
+  expect(onOpenAutoFocus).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(control);
+  // Left before it closed, as by a press on the anchor, which takes focus first.
+  screen.getByTestId('anchor').focus();
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} shown={false} />);
+  rerender(<SlidingHarness onOpenAutoFocus={onOpenAutoFocus} />);
+  expect(document.activeElement).toBe(control);
+});
+
+test('a popover that slides, closed from the start, moves nothing', () => {
+  render(<SlidingHarness shown={false} />);
+  expect(mocked.springs).toEqual([]);
+});
+
+test('a popover that slides links its ScrollView to its drag', () => {
+  render(<SlidingHarness />);
+  expect(mocked.scrolls).toHaveLength(1);
+});
+
+test('on the web, content with nothing to scroll leaves a vertical drag to the panel, and taller content to the browser', () => {
+  render(<Harness scroll />);
+  const touchAction = () =>
+    (StyleSheet.flatten(mocked.scrollProps!.contentContainerStyle) as { touchAction?: string })
+      .touchAction;
+  act(() => {
+    mocked.scrollProps!.onLayout!({ nativeEvent: { layout: { height: 300 } } } as never);
+    mocked.scrollProps!.onContentSizeChange!(400, 300);
+  });
+  expect(touchAction()).toBe('pan-x');
+  act(() => mocked.scrollProps!.onContentSizeChange!(400, 301));
+  expect(touchAction()).toBeUndefined();
+});
+
+test('a popover that does not slide goes at once, and its ScrollView is no part of a drag', () => {
+  const { rerender } = render(<SlidingHarness slides={false} />);
+  rerender(<SlidingHarness slides={false} shown={false} />);
+  expect(screen.queryByTestId('popover')).toBeNull();
+  expect(mocked.springs).toEqual([]);
+  expect(mocked.scrolls).toEqual([]);
 });
