@@ -29,7 +29,7 @@
       "RadioGroup": 4100,
       "Field": 3200,
       "Dialog": { "app": 7250, "web": 6400 },
-      "Popover": { "app": 6700, "web": 11150 },
+      "Popover": { "app": 6700, "web": 11250 },
       "Listbox": 4650,
       "Slider": 8600,
       "Tooltip": { "app": 4650, "web": 10300 },

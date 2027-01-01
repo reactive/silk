@@ -181,6 +181,17 @@ function StillPopover({ popover, layer, ...surface }: PopoverSurfaceProps): JSX.
   );
 }
 
+/**
+ * A surface on its way out, which is closed: a finger can still catch it, but
+ * nothing in it can be pressed, and neither a screen reader nor Tab finds it.
+ */
+const LEAVING: ViewProps = {
+  pointerEvents: 'box-only',
+  'aria-hidden': true,
+  importantForAccessibility: 'no-hide-descendants',
+  tabIndex: -1,
+};
+
 /** A popover that slides up into its place, and out again as it closes ({@link useSlide}). */
 function SlidingPopover({
   popover,
@@ -197,8 +208,7 @@ function SlidingPopover({
       <SlidingPanel
         {...surface}
         slide={slide}
-        // On its way out it is closed: a finger can still catch it, but nothing in it can be pressed.
-        pointerEvents={popover.open ? surface.pointerEvents : 'box-only'}
+        {...(popover.open ? null : LEAVING)}
       >
         {/* The handle's room, not padding, which a caller's own would replace. */}
         <View style={{ height: space[4] }} />

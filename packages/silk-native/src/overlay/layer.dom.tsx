@@ -67,7 +67,9 @@ export function FloatingLayer({
 
   // Placed beside the anchor, and again as its size changes (content
   // loading in), on the side it took first so a smaller height can't flip it.
+  // Leaving, it keeps the place it had; opened again, it is placed anew.
   useLayoutEffect(() => {
+    if (leaving) return;
     const self = layer.current;
     if (!self) return;
     return withAnchor(anchor, (view) => {
@@ -91,7 +93,7 @@ export function FloatingLayer({
       observer.observe(self);
       return () => observer.disconnect();
     });
-  }, [client, host, anchor, side, align, sideOffset, collisionPadding]);
+  }, [client, host, anchor, side, align, sideOffset, collisionPadding, leaving]);
 
   // A control inside the anchor that focus came in from (a tooltip's
   // trigger is a box around one), which takes it back before the anchor.
@@ -138,8 +140,10 @@ export function FloatingLayer({
   }, [leaving]);
 
   useEffect(
-    () =>
-      withAnchor(anchor, (view) => {
+    () => {
+      // Closed already: nothing is left to dismiss.
+      if (leaving) return;
+      return withAnchor(anchor, (view) => {
         const from = element(view);
         // Scrolling that moves the anchor would leave the layer behind; a list
         // elsewhere (or inside the layer) scrolling itself, or the page scrolling
@@ -161,8 +165,9 @@ export function FloatingLayer({
           document.removeEventListener('scroll', onScroll, true);
           window.removeEventListener('resize', onResize);
         };
-      }),
-    [anchor],
+      });
+    },
+    [anchor, leaving],
   );
 
   const revealFocus = () => {
@@ -199,7 +204,11 @@ export function FloatingLayer({
         // Closed already, it leaves the next Escape to the page.
         onDismiss={leaving ? undefined : onDismiss}
         {...PRESSES_STAY_INSIDE}
-        style={{ ...styles.layer, ...(place ? placedStyle(place) : styles.unplaced) }}
+        style={{
+          ...styles.layer,
+          ...(place ? placedStyle(place) : styles.unplaced),
+          ...(leaving && styles.leaving),
+        }}
       >
         {children}
       </DismissableLayer>
@@ -240,4 +249,6 @@ const styles = {
   },
   // Measured where it can grow to its full height, unseen but focusable, then placed.
   unplaced: { left: 0, top: 0, opacity: 0, pointerEvents: 'none' },
+  // A press where its surface was is the page's; the surface takes its own as it moves away.
+  leaving: { pointerEvents: 'none' },
 } satisfies Record<string, CSSProperties>;

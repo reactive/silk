@@ -472,9 +472,50 @@ test('closed by its owner, a popover that slides shows until it is out, and can 
   rerender(<SlidingHarness shown={false} />);
   expect(mocked.springs.at(-1)).toBe(WINDOW_HEIGHT);
   expect(pressed()).toEqual([true, false]);
+  expect(screen.getByTestId('popover').getAttribute('aria-hidden')).toBe('true');
+  // Where it was takes no press from the page.
+  expect(screen.getByTestId('popover').parentElement!.style.pointerEvents).toBe('none');
   rerender(<SlidingHarness />);
   expect(mocked.springs.at(-1)).toBe(0);
   expect(pressed()).toEqual([true, true]);
+  expect(screen.getByTestId('popover').hasAttribute('aria-hidden')).toBe(false);
+  expect(screen.getByTestId('popover').parentElement!.style.pointerEvents).toBe('');
+});
+
+test('a popover that slides asks once to close as its anchor scrolls away, and opens again beside where that is now', () => {
+  const onOpenChange = rs.fn();
+  function Controlled({ open }: { readonly open: boolean }) {
+    const anchor = useRef<ComponentRef<typeof View>>(null);
+    return (
+      <SilkProvider theme={theme}>
+        <View ref={anchor} testID="anchor" />
+        <Popover.Root open={open} onOpenChange={onOpenChange} anchor={anchor}>
+          <Popover.Content slides side="bottom" testID="popover" />
+        </Popover.Root>
+      </SilkProvider>
+    );
+  }
+  const { rerender } = render(<Controlled open={false} />);
+  const anchorAt = (y: number) => {
+    screen.getByTestId('anchor').getBoundingClientRect = () => new DOMRect(0, y, 80, 20);
+  };
+  const top = () => parseFloat(screen.getByTestId('popover').parentElement!.style.top);
+  const scroll = () => act(() => void document.dispatchEvent(new Event('scroll')));
+  anchorAt(100);
+  rerender(<Controlled open />);
+  const first = top();
+  mocked.finish = false;
+  anchorAt(160);
+  scroll();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
+  rerender(<Controlled open={false} />);
+  scroll();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
+  expect(top()).toBe(first);
+  rerender(<Controlled open />);
+  expect(top()).toBe(first + 60);
+  scroll();
+  expect(onOpenChange).toHaveBeenCalledTimes(1);
 });
 
 test('a popover that slides gives focus back as it closes, not once it is out, and takes it as it opens again', () => {

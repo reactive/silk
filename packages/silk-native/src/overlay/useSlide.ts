@@ -146,6 +146,10 @@ export function useSlide({
     });
   };
 
+  // Gone, it waits below the window as it is now, to open from there.
+  useLayoutEffect(() => {
+    if (!presented && travel !== 'height') offset.value = travel;
+  }, [presented, travel]);
   // Opening slides it up from below the window; closing, unless a release
   // already sent it sliding, slides it down. Held, the release decides.
   useLayoutEffect(() => {

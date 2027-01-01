@@ -27,8 +27,9 @@ export interface FloatingLayerProps extends PlaceOptions {
   readonly onDismiss: () => void;
   /**
    * Web: it has closed but still shows, on its way out. It hands focus back
-   * as this turns on rather than as it unmounts, and turned off again it
-   * opens anew (`onOpenAutoFocus`).
+   * as this turns on rather than as it unmounts, asks to close no more, and
+   * takes no press but on its surface, if that takes its own. Turned off
+   * again, it opens anew (placed again, and `onOpenAutoFocus`).
    */
   readonly leaving?: boolean | undefined;
   readonly children: ReactNode;
