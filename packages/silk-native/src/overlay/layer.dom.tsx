@@ -204,6 +204,8 @@ export function FloatingLayer({
         // Closed already, it leaves the next Escape to the page.
         onDismiss={leaving ? undefined : onDismiss}
         {...PRESSES_STAY_INSIDE}
+        // Caught on its way out, it leaves focus where it handed it.
+        onMouseDown={leaving ? (event) => event.preventDefault() : undefined}
         style={{
           ...styles.layer,
           ...(place ? placedStyle(place) : styles.unplaced),

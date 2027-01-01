@@ -1,6 +1,6 @@
 import { createTheme } from '@reactive/silk-core';
 import { afterEach, beforeEach, expect, rs, test } from '@rstest/core';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { type ComponentProps, type ComponentRef, use, useLayoutEffect, useRef, useState } from 'react';
 import { Dimensions, ScrollView, type ScrollViewProps, StyleSheet, View } from 'react-native';
 import type { MeasuredDimensions } from 'react-native-reanimated';
@@ -517,9 +517,12 @@ test('closed by its owner, a popover that slides shows until it is out, and can 
   expect(screen.getByTestId('popover').getAttribute('aria-hidden')).toBe('true');
   // Where it was takes no press from the page.
   expect(screen.getByTestId('popover').parentElement!.style.pointerEvents).toBe('none');
+  // Nor does catching it take focus (`fireEvent` is false for a press whose default is prevented).
+  expect(fireEvent.mouseDown(screen.getByTestId('popover'))).toBe(false);
   rerender(<SlidingHarness />);
   expect(mocked.springs.at(-1)).toBe(0);
   expect(pressed()).toEqual([true, true]);
+  expect(fireEvent.mouseDown(screen.getByTestId('popover'))).toBe(true);
   expect(screen.getByTestId('popover').hasAttribute('aria-hidden')).toBe(false);
   expect(screen.getByTestId('popover').parentElement!.style.pointerEvents).toBe('');
 });
